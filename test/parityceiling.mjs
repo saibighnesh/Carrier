@@ -25,7 +25,7 @@ const t = async (n, f) => { await f(); console.log("  ok  " + n); pass++; };
 // pin the constant this file hardcodes above against the real one in index.html, so a future change to
 // RS_BLOCK_CEILING can't silently drift from what this test believes it's exercising
 await t("RS_BLOCK_CEILING.b64 in index.html is still 64 — the value this test's ceiling stub stands in for", () => {
-  assert.match(html, /const RS_BLOCK_CEILING = \{ b64: 64, dense: GF14_ORDER \};/);
+  assert.match(html, /const RS_BLOCK_CEILING = \{ b64: B64_ALPHABET_SIZE, dense: GF14_ORDER \};/);
 });
 
 await t("never encodes a block at or past the ceiling — checked before shard construction, not after", async () => {

@@ -1135,7 +1135,7 @@ function dec14(str){
 // under-planned every large Compact send — exactly the #206-class defect where the planner models a
 // narrower encoder than the one that actually ships. In practice 16,384 blocks x 32 parts is far beyond
 // any image this app produces, so this mostly documents the true ceiling rather than ever being hit.
-const RS_BLOCK_CEILING = { b64: 64, dense: GF14_ORDER };
+const RS_BLOCK_CEILING = { b64: B64_ALPHABET_SIZE, dense: GF14_ORDER };
 
 // how many parity parts per block at each redundancy setting — always at least one, or the setting is a lie
 // "auto" is not a fraction — it is solved per send by planParity, so it carries a null here and every
