@@ -2372,7 +2372,7 @@ function showPlan(){
     el.className = prob >= RS_TARGET ? "note ok" : "note warn";
     el.textContent = `${extra} recovery message${extra!==1?"s":""}: about ${pct(prob)}% chance this arrives complete, at ${basis}.`
       + (bare ? ` ${bare} part${bare!==1?"s":""} can't be covered by recovery.` : "")
-      + (prob < RS_TARGET ? " Auto would pick a level that clears 99% where it can." : "");
+      + (prob < RS_TARGET ? ` Auto would pick a level that clears ${Math.round(RS_TARGET * 100)}% where it can.` : "");
   }
   el.classList.remove("hidden");
 }

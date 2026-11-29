@@ -262,6 +262,9 @@ t("RS_LEVELS redundancy level ratios are defined", () => {
 t("RS_TARGET and RS_COST_CAP Reed-Solomon tuning constants are defined", () => {
   assert.match(html, /const RS_TARGET\s*=\s*0\.99;/, "RS_TARGET should be 0.99");
   assert.match(html, /const RS_COST_CAP\s*=\s*0\.5;/, "RS_COST_CAP should be 0.5");
+  // the recovery note's target percentage must track RS_TARGET, not reintroduce a hardcoded 99.
+  assert.match(html, /clears \$\{Math\.round\(RS_TARGET \* 100\)\}% where it can\./, "recovery note should derive its target percentage from RS_TARGET");
+  assert.doesNotMatch(html, /clears 99% where it can/, "recovery note should not hardcode the target percentage");
 });
 
 t("FLAG_ENCRYPTED and FLAG_CRC32 wire flags are defined", () => {
