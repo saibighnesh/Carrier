@@ -655,6 +655,10 @@ t("compressOnce and autoFit image compression pipeline functions are defined", (
   // unpack's encrypted-body floor must read ENC_OVERHEAD, not re-inline the salt+iv+tag sum.
   assert.match(html, /if\(body\.length\s*<\s*ENC_OVERHEAD\)/, "unpack's encrypted-body floor should read ENC_OVERHEAD");
   assert.match(html, /const budget\s*=\s*\(\)\s*=>\s*targetBytes\(\)\s*-\s*\(HEADER_BYTES\s*\+\s*MIMELEN_FIELD\s*\+\s*MIME_LEN_EST\s*\+\s*\(\$\("#pass"\)\.value\s*\?\s*ENC_OVERHEAD\s*:\s*CRC_BYTES\)\);/, "autoFit budget should subtract named container overhead, not magic literals");
+  // MIME_LEN_EST must derive from the actual encoder mime strings, not re-spell their length as a literal 10,
+  // so renaming either mime (e.g. a longer future type) keeps the autoFit budget's estimate correct.
+  assert.match(html, /const MIME_LEN_EST\s*=\s*Math\.max\(WEBP_MIME\.length,\s*JPEG_MIME\.length\);/, "MIME_LEN_EST should be the longest encoder mime's length, derived from WEBP_MIME/JPEG_MIME");
+  assert.doesNotMatch(html, /const MIME_LEN_EST\s*=\s*10;/, "MIME_LEN_EST must not re-hardcode the mime length");
 });
 
 t("updateSendTitle and paintSent transmission UI helpers are defined", () => {
