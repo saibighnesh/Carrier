@@ -633,6 +633,12 @@ t("rsRepairB64 and rsRepairDense error correction wrappers are defined", () => {
 t("loadImage and detectAlpha image processing helpers are defined", () => {
   assert.match(html, /function loadImage\(file\)\{/, "loadImage function should be defined");
   assert.match(html, /function detectAlpha\(img\)\{/, "detectAlpha function should be defined");
+  // named constants this path introduced — pin them so they can't silently revert to inline literals.
+  assert.match(html, /const ALPHA_SAMPLE_DIM\s*=\s*128;/, "ALPHA_SAMPLE_DIM should name detectAlpha's sample grid size");
+  assert.match(html, /Math\.min\(ALPHA_SAMPLE_DIM,\s*img\.naturalWidth\)/, "detectAlpha should clamp width to ALPHA_SAMPLE_DIM");
+  assert.match(html, /const WEBP_MIME\s*=\s*"image\/webp",\s*JPEG_MIME\s*=\s*"image\/jpeg";/, "WEBP_MIME/JPEG_MIME should name the encoder mime types");
+  assert.match(html, /\}\s*,\s*JPEG_MIME,\s*q\);/, "encodeCanvas's JPEG fallback should request JPEG_MIME");
+  assert.match(html, /\}\s*,\s*WEBP_MIME,\s*q\);/, "encodeCanvas's primary encode should request WEBP_MIME");
 });
 
 t("drawScaled and encodeCanvas canvas rendering helpers are defined", () => {

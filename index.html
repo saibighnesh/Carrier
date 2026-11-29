@@ -1820,7 +1820,10 @@ function rsRepairDense(map, total, parityRaw){
 }
 
 /* ---------- compression ---------- */
-let srcImage = null, srcMime = "image/webp", handling = false, loadToken = 0;
+// the two mime types the canvas encoder produces — webp first, jpeg as the universal fallback. Named once
+// so the request type, the accepted-blob check, and srcMime can't disagree.
+const WEBP_MIME = "image/webp", JPEG_MIME = "image/jpeg";
+let srcImage = null, srcMime = WEBP_MIME, handling = false, loadToken = 0;
 // Shared by every stale-pass guard below (refresh, autoFit, the autofit click handler): a Start-over
 // followed immediately by loading a DIFFERENT image bumps loadToken and reassigns srcImage, so `!srcImage`
 // alone can't tell "abandoned, nothing loaded" from "abandoned, something else now loaded" — only the
@@ -1862,12 +1865,12 @@ function encodeCanvas(cv, q){
     // is lossless, made the quality slider and autoFit search no-ops. Accept the webp branch only when
     // the blob is actually webp; otherwise fall back to JPEG and trust the blob's real type.
     cv.toBlob(b=>{
-      if(b && b.type === "image/webp"){ srcMime = "image/webp"; res(b); }
+      if(b && b.type === WEBP_MIME){ srcMime = WEBP_MIME; res(b); }
       else cv.toBlob(b2=>{
-        if(b2){ srcMime = b2.type || "image/jpeg"; res(b2); }
+        if(b2){ srcMime = b2.type || JPEG_MIME; res(b2); }
         else rej(new Error("Couldn't encode image — canvas may be tainted or the browser blocked encoding."));
-      }, "image/jpeg", q);
-    }, "image/webp", q);
+      }, JPEG_MIME, q);
+    }, WEBP_MIME, q);
   });
 }
 // Does the source carry any non-opaque pixel? Sampled once per loaded image on a small scratch canvas:
@@ -1875,10 +1878,12 @@ function encodeCanvas(cv, q){
 // Downscaling averages alpha, so a lone transparent pixel in a huge image can be missed — that is the
 // right way to be wrong here, since the warning it drives is advisory and a false alarm is worse than a
 // miss. Blob-URL images are same-origin, so the canvas is never tainted and getImageData can't throw.
+// detectAlpha downscales into an ALPHA_SAMPLE_DIM-square sample before reading pixels — small enough that
+// the sample + getImageData stays well under a millisecond, even on a huge source.
+const ALPHA_SAMPLE_DIM = 128;
 function detectAlpha(img){
   try{
-    const n = 128;   // small enough that the sample + getImageData stays well under a millisecond, even on a huge source
-    const w = Math.max(1, Math.min(n, img.naturalWidth)), h = Math.max(1, Math.min(n, img.naturalHeight));
+    const w = Math.max(1, Math.min(ALPHA_SAMPLE_DIM, img.naturalWidth)), h = Math.max(1, Math.min(ALPHA_SAMPLE_DIM, img.naturalHeight));
     const cv = document.createElement("canvas");
     cv.width = w; cv.height = h;
     const ctx = cv.getContext("2d");   // one read, not many — willReadFrequently would force a slower software canvas for nothing
