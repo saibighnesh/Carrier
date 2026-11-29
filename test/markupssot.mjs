@@ -592,6 +592,11 @@ t("buildPlain and parsePlain envelope helpers are defined", () => {
   assert.match(html, /const MIMELEN_FIELD\s*=\s*1;/, "MIMELEN_FIELD should name the one-byte length prefix");
   assert.match(html, /const MIMELEN_MAX\s*=\s*\(1\s*<<\s*BITS_PER_BYTE\)\s*-\s*1;/, "MIMELEN_MAX should be the one-byte maximum, derived from BITS_PER_BYTE");
   assert.match(html, /if\(m\.length\s*>\s*MIMELEN_MAX\)/, "buildPlain should guard against MIMELEN_MAX");
+  // PLAIN_MIN_BYTES: parsePlain's floor and unpack's CRC-branch floor must both read the one constant,
+  // not re-inline MIMELEN_FIELD + 1 / CRC_BYTES + 2.
+  assert.match(html, /const PLAIN_MIN_BYTES\s*=\s*MIMELEN_FIELD\s*\+\s*1;/, "PLAIN_MIN_BYTES should derive from MIMELEN_FIELD");
+  assert.match(html, /if\(bytes\.length\s*<\s*PLAIN_MIN_BYTES\)/, "parsePlain's floor should read PLAIN_MIN_BYTES");
+  assert.match(html, /if\(body\.length\s*<\s*CRC_BYTES\s*\+\s*PLAIN_MIN_BYTES\)/, "unpack's CRC-branch floor should read CRC_BYTES + PLAIN_MIN_BYTES");
 });
 
 t("parityChunksB64 and parityChunksDense parity chunk generators are defined", () => {
@@ -628,6 +633,8 @@ t("compressOnce and autoFit image compression pipeline functions are defined", (
   assert.match(html, /async function compressOnce\(maxDim,\s*quality\)\{/, "compressOnce function should be defined");
   assert.match(html, /async function autoFit\(onProgress\)\{/, "autoFit function should be defined");
   assert.match(html, /const ENC_OVERHEAD\s*=\s*SALT_BYTES\s*\+\s*IV_BYTES\s*\+\s*GCM_TAG_BYTES;/, "ENC_OVERHEAD should derive from the encrypted field sizes");
+  // unpack's encrypted-body floor must read ENC_OVERHEAD, not re-inline the salt+iv+tag sum.
+  assert.match(html, /if\(body\.length\s*<\s*ENC_OVERHEAD\)/, "unpack's encrypted-body floor should read ENC_OVERHEAD");
   assert.match(html, /const budget\s*=\s*\(\)\s*=>\s*targetBytes\(\)\s*-\s*\(HEADER_BYTES\s*\+\s*MIMELEN_FIELD\s*\+\s*MIME_LEN_EST\s*\+\s*\(\$\("#pass"\)\.value\s*\?\s*ENC_OVERHEAD\s*:\s*CRC_BYTES\)\);/, "autoFit budget should subtract named container overhead, not magic literals");
 });
 
