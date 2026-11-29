@@ -154,7 +154,11 @@ t("timing constants TUNE_DEBOUNCE_MS and COPY_ALL_REVERT_MS are defined and refe
 t("MSG_LIMITS maps chat app limits and matches select options in markup", () => {
   assert.match(html, /const DEFAULT_MSG_LIMIT\s*=\s*60000;/, "DEFAULT_MSG_LIMIT should name the 60000 WhatsApp default");
   assert.match(html, /let msgLimit\s*=\s*DEFAULT_MSG_LIMIT;/, "msgLimit should start at DEFAULT_MSG_LIMIT");
-  assert.match(html, /const MSG_LIMITS\s*=\s*\{\s*\[DEFAULT_MSG_LIMIT\]:"WhatsApp",\s*4096:"Telegram",\s*4000:"Slack",\s*2000:"Discord",\s*160:"SMS"\s*\};/, "MSG_LIMITS should map preset limits with WhatsApp keyed off DEFAULT_MSG_LIMIT");
+  assert.match(html, /const SMS_LIMIT\s*=\s*160;/, "SMS_LIMIT should name the 160 SMS per-message limit");
+  assert.match(html, /const MSG_LIMITS\s*=\s*\{\s*\[DEFAULT_MSG_LIMIT\]:"WhatsApp",\s*4096:"Telegram",\s*4000:"Slack",\s*2000:"Discord",\s*\[SMS_LIMIT\]:"SMS"\s*\};/, "MSG_LIMITS should map preset limits with WhatsApp keyed off DEFAULT_MSG_LIMIT and SMS off SMS_LIMIT");
+  // the Compact-worse-than-useless branch compares msgLimit against the SMS limit — it must read SMS_LIMIT,
+  // not re-inline 160, so the threshold can't drift from the MSG_LIMITS SMS key it mirrors.
+  assert.match(html, /if\(msgLimit <= SMS_LIMIT\)\{/, "the SMS compact-note branch should compare against SMS_LIMIT, not a bare 160");
   for (const limit of [60000, 4096, 4000, 2000, 160]) {
     assert.match(html, new RegExp(`<option value="${limit}">`), `select should include option for ${limit}`);
   }
