@@ -283,6 +283,15 @@ t("CUSTOM_LIMIT_MIN and CUSTOM_LIMIT_MAX custom limit bounds are defined", () =>
 t("PW_LABELS and PW_MAX password rating constants are defined", () => {
   assert.match(html, /const PW_LABELS\s*=\s*\["",\s*"Weak",\s*"Fair",\s*"Good",\s*"Strong"\];/, "PW_LABELS should match 5 password strength levels");
   assert.match(html, /const PW_MAX\s*=\s*128;/, "PW_MAX should cap password length at 128");
+  // the static maxlength on both fields (the pre-JS cap) must equal PW_MAX, and startup must mirror
+  // PW_MAX onto them — otherwise the live cap and the fallback can drift from the constant.
+  const pwMax = Number(/const PW_MAX\s*=\s*(\d+);/.exec(html)[1]);
+  for(const id of ["pass", "rpass"]){
+    const tag = new RegExp(`<input[^>]*id="${id}"[^>]*>`).exec(html);
+    assert.ok(tag, `#${id} input should exist`);
+    assert.match(tag[0], new RegExp(`maxlength="${pwMax}"`), `#${id} static maxlength should equal PW_MAX (${pwMax})`);
+  }
+  assert.match(html, /\$\("#pass"\)\.maxLength\s*=\s*\$\("#rpass"\)\.maxLength\s*=\s*PW_MAX;/, "startup should set both fields' maxLength from PW_MAX");
 });
 
 t("TUNE_CONTROLS lists all 5 tune control selectors", () => {
