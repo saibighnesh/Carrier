@@ -1374,6 +1374,9 @@ const HEADER_BYTES = MAGIC.length + FLAGS_BYTES;
 // both, so the offset and the guard can't drift.
 const MIMELEN_FIELD = 1;                 // width of the length prefix, in bytes — fixed by the byte read/write
 const MIMELEN_MAX = (1 << BITS_PER_BYTE) - 1;   // 255 — the largest value one byte can hold
+// the shortest buffer parsePlain can read: the mime-length byte plus at least one more byte. unpack's
+// CRC branch adds this to CRC_BYTES to size its own floor, so the two can't drift.
+const PLAIN_MIN_BYTES = MIMELEN_FIELD + 1;
 function buildPlain(mime, img){
   const m = new TextEncoder().encode(mime);
   // the mime length is stored in MIMELEN_FIELD byte(s); a mime > MIMELEN_MAX bytes would wrap and desync
@@ -1385,7 +1388,7 @@ function buildPlain(mime, img){
   return out;
 }
 function parsePlain(bytes){
-  if(bytes.length < MIMELEN_FIELD + 1) throw new Error("Payload too short to parse");
+  if(bytes.length < PLAIN_MIN_BYTES) throw new Error("Payload too short to parse");
   const mlen = bytes[0];
   if(MIMELEN_FIELD + mlen > bytes.length) throw new Error("Payload truncated: mime length exceeds data");
   const mime = new TextDecoder().decode(bytes.subarray(MIMELEN_FIELD, MIMELEN_FIELD + mlen));
@@ -1472,9 +1475,9 @@ async function unpack(text, password){
     catch { throw new Error("Wrong password — or the text was altered in transit."); }
     verified = true;   // GCM's authentication tag already proves the ciphertext arrived intact
   } else if(flags & FLAG_CRC32){
-    // CRC_BYTES for the trailer + 2 for parsePlain's own floor (it rejects a payload shorter than 2):
-    // below this the subarray split would hand parsePlain too few bytes to read even the mime-length byte.
-    if(body.length < CRC_BYTES + 2) throw new Error("This message is too short to hold an image — a part is probably missing.");
+    // CRC_BYTES for the trailer + PLAIN_MIN_BYTES for parsePlain's own floor: below this the subarray
+    // split would hand parsePlain too few bytes to read even the mime-length byte.
+    if(body.length < CRC_BYTES + PLAIN_MIN_BYTES) throw new Error("This message is too short to hold an image — a part is probably missing.");
     const data = body.subarray(0, body.length - CRC_BYTES);
     const t = body.subarray(body.length - CRC_BYTES);
     let want = 0;
