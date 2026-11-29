@@ -559,10 +559,11 @@ const hideResult = () => { $("#result").classList.add("hidden"); $("#result").se
 // return the received-image element to its resting state: drop the src, restore the markup alt and
 // aria-label, and clear the caption. All three teardown paths share this; keep them identical.
 const resetReceivedImage = () => { const rimg = $("#rimg"); rimg.removeAttribute("src"); rimg.alt = RIMG_ALT; rimg.setAttribute("aria-label",RIMG_LABEL); $("#rCaption").textContent = ""; };
-let msgLimit = 60000;             // chars per message for the chosen chat app (user-selectable)
+const DEFAULT_MSG_LIMIT = 60000;  // WhatsApp — the startup chat-app limit, and MSG_LIMITS' WhatsApp key
+let msgLimit = DEFAULT_MSG_LIMIT;  // chars per message for the chosen chat app (user-selectable)
 let recoveryLevel = "off";        // Reed-Solomon redundancy: off | light | strong (see rsParityCount)
 let textCodec = "b64";            // wire text encoding: b64 (universal) | dense (14 bits/char on the wire, opt-in)
-const MSG_LIMITS = { 60000:"WhatsApp", 4096:"Telegram", 4000:"Slack", 2000:"Discord", 160:"SMS" };
+const MSG_LIMITS = { [DEFAULT_MSG_LIMIT]:"WhatsApp", 4096:"Telegram", 4000:"Slack", 2000:"Discord", 160:"SMS" };
 const HEX_PER_BYTE = 2;   // two hex digits encode one byte
 const SID_LEN = 6;   // chunkify's session id: 3 random bytes rendered as hex (SID_LEN / HEX_PER_BYTE bytes)
 // exact length of a chunk's "PXT/<sid>/<index>/<total>/" prefix. index ≤ total, so both numbers fit in

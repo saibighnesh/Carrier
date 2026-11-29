@@ -152,7 +152,9 @@ t("timing constants TUNE_DEBOUNCE_MS and COPY_ALL_REVERT_MS are defined and refe
 });
 
 t("MSG_LIMITS maps chat app limits and matches select options in markup", () => {
-  assert.match(html, /const MSG_LIMITS\s*=\s*\{\s*60000:"WhatsApp",\s*4096:"Telegram",\s*4000:"Slack",\s*2000:"Discord",\s*160:"SMS"\s*\};/, "MSG_LIMITS should map preset limits");
+  assert.match(html, /const DEFAULT_MSG_LIMIT\s*=\s*60000;/, "DEFAULT_MSG_LIMIT should name the 60000 WhatsApp default");
+  assert.match(html, /let msgLimit\s*=\s*DEFAULT_MSG_LIMIT;/, "msgLimit should start at DEFAULT_MSG_LIMIT");
+  assert.match(html, /const MSG_LIMITS\s*=\s*\{\s*\[DEFAULT_MSG_LIMIT\]:"WhatsApp",\s*4096:"Telegram",\s*4000:"Slack",\s*2000:"Discord",\s*160:"SMS"\s*\};/, "MSG_LIMITS should map preset limits with WhatsApp keyed off DEFAULT_MSG_LIMIT");
   for (const limit of [60000, 4096, 4000, 2000, 160]) {
     assert.match(html, new RegExp(`<option value="${limit}">`), `select should include option for ${limit}`);
   }
