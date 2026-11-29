@@ -583,13 +583,15 @@ const chunkPrefixLen = total => WIRE_TAG_LEN + CHUNK_SEPARATORS + SID_LEN + CHUN
 // "auto" branch reads only plan.k, never n), so RS_COST_CAP's 50% doesn't hold per block the way it looks
 // like it should — a lone small trailing block can carry the same k as a full 32-part block. Verified
 // empirically (stress-tested across >90k (limit, length, level, codec) combinations, plus by hand for the
-// worst realistic case — a 2-part trailing block, ~94% parity/total ratio, still under the 2x this reserves)
-// that total*2 holds under the CURRENT constants (RS_BLOCK=RS_HALF=32, RS_COST_CAP=0.5). It is NOT
+// worst realistic case — a 2-part trailing block, ~94% parity/total ratio, still under the CHUNK_INDEX_RESERVE× this reserves)
+// that total*CHUNK_INDEX_RESERVE holds under the CURRENT constants (RS_BLOCK=RS_HALF=32, RS_COST_CAP=0.5). It is NOT
 // structurally tied to them, though — if any of the three ever change, re-verify this bound before trusting
 // it; it isn't guaranteed to still hold. Without it, a send whose part count lands just under a power-of-ten
 // (e.g. total=9 with parity pushing indices into double digits) emitted parity chunks one character over
 // msgLimit — exactly what a fixed-reserve prefix was replaced to prevent for data chunks.
-const maxChunkIndexFor = (total, recoveryOn) => recoveryOn ? total * 2 : total;
+// factor the parity-reserve widens the index space by when recovery is on (see the bound discussion above).
+const CHUNK_INDEX_RESERVE = 2;
+const maxChunkIndexFor = (total, recoveryOn) => recoveryOn ? total * CHUNK_INDEX_RESERVE : total;
 // bits one Base64 wire character carries (2^6 alphabet) — the counterpart to DENSE_BITS / DENSE2_BITS,
 // named so the Base64 branch below isn't the only codec width left as a bare literal.
 const B64_BITS = 6;
@@ -2798,6 +2800,9 @@ function pwScore(v){
 }
 let lastPwScore = -1;
 const PW_MAX = 128;   // the maxlength on both password fields — effectively part of the wire format
+// both fields carry maxlength="128" in the static markup (so the cap holds before JS runs); mirror PW_MAX
+// onto them at startup so the live cap follows this constant, not a hand-kept copy in two <input> tags.
+$("#pass").maxLength = $("#rpass").maxLength = PW_MAX;
 // maxlength truncates in silence. A pasted 200-character diceware passphrase becomes its first 128 with
 // no message and no visual cue in a field showing dots, so the user records and shares a secret that is
 // not the one that encrypted the payload. It still round-trips inside Carrier — the receive field
