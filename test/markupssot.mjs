@@ -343,6 +343,17 @@ t("SID_LEN constant and chunkPrefixLen helper are defined", () => {
   assert.match(html, /const chunkPrefixLen\s*=\s*total\s*=>\s*WIRE_TAG_LEN\s*\+\s*CHUNK_SEPARATORS\s*\+\s*SID_LEN\s*\+\s*CHUNK_NUM_FIELDS\s*\*\s*String\(total\)\.length;/, "chunkPrefixLen should sum named tag, separators, SID, and numeric fields");
 });
 
+t("WIRE_TAG_LEN agrees with the actual wire tags it stands in for", () => {
+  // WIRE_TAG_LEN is a bare 3 in chunkPrefixLen's math; anchor it to the real tags so a future tag rename
+  // (e.g. a 4-char tag) can't leave the prefix-length formula silently under-counting.
+  const m = /const WIRE_TAG_LEN\s*=\s*(\d+);/.exec(html);
+  assert.ok(m, "WIRE_TAG_LEN should be defined");
+  const n = Number(m[1]);
+  for(const tag of ["PXT", "PXC", "PXD"]) assert.equal(tag.length, n, `wire tag ${tag} should be WIRE_TAG_LEN (${n}) chars`);
+  assert.match(html, /const tag\s*=\s*dense\s*\?\s*"PXD"\s*:\s*"PXT";/, "chunkify should still emit the PXD/PXT tags WIRE_TAG_LEN measures");
+  assert.match(html, /\(PXT\|PXC\|PXD\)/, "reassemble regex should still match the three tags");
+});
+
 t("maxChunkIndexFor and textBitsPerChar helpers are defined", () => {
   assert.match(html, /const maxChunkIndexFor\s*=\s*\(total,\s*recoveryOn\)\s*=>\s*recoveryOn\s*\?\s*total\s*\*\s*2\s*:\s*total;/, "maxChunkIndexFor should double total when recovery is enabled");
   assert.match(html, /const B64_BITS\s*=\s*6;/, "B64_BITS should name the Base64 bits-per-char");
