@@ -1912,8 +1912,9 @@ const DIM_LADDER = [1280,1024,768,512,384,256];
 // re-spelled as literals here: HEADER_BYTES (MAGIC+flags) + MIMELEN_FIELD + an upper estimate of the mime
 // string, plus the body trailer — the full salt+iv+GCM-tag when encrypting (ENC_OVERHEAD, defined with the
 // container constants), or the CRC-32 when unlocked. MIME_LEN_EST is a conservative ceiling on the short
-// encoder mime ("image/webp" = 10).
-const MIME_LEN_EST = 10;
+// encoder mime — the longer of the two the encoder ever emits (WEBP_MIME / JPEG_MIME, both "image/..." = 10),
+// taken from the strings themselves so the estimate can't drift from the mime actually packed.
+const MIME_LEN_EST = Math.max(WEBP_MIME.length, JPEG_MIME.length);
 // onProgress(d, i, total), called before each candidate encode — reports which dimension rung is being
 // tried and where the binary search is within it (i/total, 1-based). Deliberately NOT wired to aria-live:
 // up to 42 calls in a few seconds would be exactly the overlapping-announcement noise #232 just fixed for

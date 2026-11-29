@@ -655,6 +655,17 @@ t("compressOnce and autoFit image compression pipeline functions are defined", (
   // unpack's encrypted-body floor must read ENC_OVERHEAD, not re-inline the salt+iv+tag sum.
   assert.match(html, /if\(body\.length\s*<\s*ENC_OVERHEAD\)/, "unpack's encrypted-body floor should read ENC_OVERHEAD");
   assert.match(html, /const budget\s*=\s*\(\)\s*=>\s*targetBytes\(\)\s*-\s*\(HEADER_BYTES\s*\+\s*MIMELEN_FIELD\s*\+\s*MIME_LEN_EST\s*\+\s*\(\$\("#pass"\)\.value\s*\?\s*ENC_OVERHEAD\s*:\s*CRC_BYTES\)\);/, "autoFit budget should subtract named container overhead, not magic literals");
+  // MIME_LEN_EST must derive from the actual encoder mime strings, not re-spell their length as a literal 10,
+  // so renaming either mime (e.g. a longer future type) keeps the autoFit budget's estimate correct.
+  assert.match(html, /const MIME_LEN_EST\s*=\s*Math\.max\(WEBP_MIME\.length,\s*JPEG_MIME\.length\);/, "MIME_LEN_EST should be the longest encoder mime's length, derived from WEBP_MIME/JPEG_MIME");
+  assert.doesNotMatch(html, /const MIME_LEN_EST\s*=\s*10;/, "MIME_LEN_EST must not re-hardcode the mime length");
+  // the autoFit region isn't eval'd by the Node suite, so the spelling guard above can't confirm the
+  // RESOLVED value. Pin it here from the actual mime strings: extract WEBP_MIME/JPEG_MIME and assert the
+  // max of their lengths is still the long-standing 10, so a mime renamed to a different length can't
+  // silently change the budget estimate without a test noticing.
+  const mimes = /const WEBP_MIME\s*=\s*"([^"]+)",\s*JPEG_MIME\s*=\s*"([^"]+)";/.exec(html);
+  assert.ok(mimes, "expected WEBP_MIME/JPEG_MIME string literals");
+  assert.equal(Math.max(mimes[1].length, mimes[2].length), 10, "MIME_LEN_EST should still resolve to 10 — the length of the encoder mimes it is derived from");
 });
 
 t("updateSendTitle and paintSent transmission UI helpers are defined", () => {
