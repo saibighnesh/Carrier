@@ -589,7 +589,9 @@ const chunkPrefixLen = total => WIRE_TAG_LEN + CHUNK_SEPARATORS + SID_LEN + CHUN
 // it; it isn't guaranteed to still hold. Without it, a send whose part count lands just under a power-of-ten
 // (e.g. total=9 with parity pushing indices into double digits) emitted parity chunks one character over
 // msgLimit — exactly what a fixed-reserve prefix was replaced to prevent for data chunks.
-const maxChunkIndexFor = (total, recoveryOn) => recoveryOn ? total * 2 : total;
+// factor the parity-reserve widens the index space by when recovery is on (see the bound discussion above).
+const CHUNK_INDEX_RESERVE = 2;
+const maxChunkIndexFor = (total, recoveryOn) => recoveryOn ? total * CHUNK_INDEX_RESERVE : total;
 // bits one Base64 wire character carries (2^6 alphabet) — the counterpart to DENSE_BITS / DENSE2_BITS,
 // named so the Base64 branch below isn't the only codec width left as a bare literal.
 const B64_BITS = 6;

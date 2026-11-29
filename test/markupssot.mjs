@@ -358,7 +358,8 @@ t("WIRE_TAG_LEN agrees with the actual wire tags it stands in for", () => {
 });
 
 t("maxChunkIndexFor and textBitsPerChar helpers are defined", () => {
-  assert.match(html, /const maxChunkIndexFor\s*=\s*\(total,\s*recoveryOn\)\s*=>\s*recoveryOn\s*\?\s*total\s*\*\s*2\s*:\s*total;/, "maxChunkIndexFor should double total when recovery is enabled");
+  assert.match(html, /const CHUNK_INDEX_RESERVE\s*=\s*2;/, "CHUNK_INDEX_RESERVE should name the parity index-reserve factor");
+  assert.match(html, /const maxChunkIndexFor\s*=\s*\(total,\s*recoveryOn\)\s*=>\s*recoveryOn\s*\?\s*total\s*\*\s*CHUNK_INDEX_RESERVE\s*:\s*total;/, "maxChunkIndexFor should widen total by CHUNK_INDEX_RESERVE when recovery is enabled");
   assert.match(html, /const B64_BITS\s*=\s*6;/, "B64_BITS should name the Base64 bits-per-char");
   assert.match(html, /const textBitsPerChar\s*=\s*\(\)\s*=>\s*textCodec\s*===\s*"dense"\s*\?\s*DENSE2_BITS\s*:\s*B64_BITS;/, "textBitsPerChar should return DENSE2_BITS for dense or B64_BITS for base64");
 });
