@@ -1818,7 +1818,10 @@ function rsRepairDense(map, total, parityRaw){
 }
 
 /* ---------- compression ---------- */
-let srcImage = null, srcMime = "image/webp", handling = false, loadToken = 0;
+// the two mime types the canvas encoder produces — webp first, jpeg as the universal fallback. Named once
+// so the request type, the accepted-blob check, and srcMime can't disagree.
+const WEBP_MIME = "image/webp", JPEG_MIME = "image/jpeg";
+let srcImage = null, srcMime = WEBP_MIME, handling = false, loadToken = 0;
 // Shared by every stale-pass guard below (refresh, autoFit, the autofit click handler): a Start-over
 // followed immediately by loading a DIFFERENT image bumps loadToken and reassigns srcImage, so `!srcImage`
 // alone can't tell "abandoned, nothing loaded" from "abandoned, something else now loaded" — only the
@@ -1860,12 +1863,12 @@ function encodeCanvas(cv, q){
     // is lossless, made the quality slider and autoFit search no-ops. Accept the webp branch only when
     // the blob is actually webp; otherwise fall back to JPEG and trust the blob's real type.
     cv.toBlob(b=>{
-      if(b && b.type === "image/webp"){ srcMime = "image/webp"; res(b); }
+      if(b && b.type === WEBP_MIME){ srcMime = WEBP_MIME; res(b); }
       else cv.toBlob(b2=>{
-        if(b2){ srcMime = b2.type || "image/jpeg"; res(b2); }
+        if(b2){ srcMime = b2.type || JPEG_MIME; res(b2); }
         else rej(new Error("Couldn't encode image — canvas may be tainted or the browser blocked encoding."));
-      }, "image/jpeg", q);
-    }, "image/webp", q);
+      }, JPEG_MIME, q);
+    }, WEBP_MIME, q);
   });
 }
 // Does the source carry any non-opaque pixel? Sampled once per loaded image on a small scratch canvas:
