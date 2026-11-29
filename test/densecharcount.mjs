@@ -20,10 +20,14 @@ assert.ok(bitsPerByteConst, "expected a BITS_PER_BYTE constant in index.html");
 // object literal resolves it.
 const defaultMsgLimitConst = /const DEFAULT_MSG_LIMIT\s*=\s*\d+;/.exec(html);
 assert.ok(defaultMsgLimitConst, "expected a DEFAULT_MSG_LIMIT constant in index.html");
+// MSG_LIMITS now also keys SMS off SMS_LIMIT, declared just above the slice — inject it too.
+const smsLimitConst = /const SMS_LIMIT\s*=\s*\d+;/.exec(html);
+assert.ok(smsLimitConst, "expected a SMS_LIMIT constant in index.html");
 const src = [
   hdrCharsConst[0],
   bitsPerByteConst[0],
   defaultMsgLimitConst[0],
+  smsLimitConst[0],
   html.slice(html.indexOf("let textCodec"), html.indexOf("const targetBytes")),
   html.slice(html.indexOf("/* ---------- dense v2"), html.indexOf("/* ---------- CRC-32")),
   "globalThis.__DC = { dense2CharCount, textBitsPerChar, DENSE2_BITS, setCodec: v => { textCodec = v; } };",
