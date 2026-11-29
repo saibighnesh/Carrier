@@ -15,9 +15,15 @@ assert.ok(hdrCharsConst, "expected a DENSE_HDR_CHARS constant in index.html");
 // dense v1 region above this v2-only slice — inject the real declaration so the helper resolves it.
 const bitsPerByteConst = /const BITS_PER_BYTE\s*=\s*\d+;/.exec(html);
 assert.ok(bitsPerByteConst, "expected a BITS_PER_BYTE constant in index.html");
+// MSG_LIMITS sits inside the textCodec..targetBytes slice below and now keys WhatsApp off
+// DEFAULT_MSG_LIMIT, which is declared just above the slice — inject the real declaration so the
+// object literal resolves it.
+const defaultMsgLimitConst = /const DEFAULT_MSG_LIMIT\s*=\s*\d+;/.exec(html);
+assert.ok(defaultMsgLimitConst, "expected a DEFAULT_MSG_LIMIT constant in index.html");
 const src = [
   hdrCharsConst[0],
   bitsPerByteConst[0],
+  defaultMsgLimitConst[0],
   html.slice(html.indexOf("let textCodec"), html.indexOf("const targetBytes")),
   html.slice(html.indexOf("/* ---------- dense v2"), html.indexOf("/* ---------- CRC-32")),
   "globalThis.__DC = { dense2CharCount, textBitsPerChar, DENSE2_BITS, setCodec: v => { textCodec = v; } };",

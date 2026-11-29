@@ -152,7 +152,9 @@ t("timing constants TUNE_DEBOUNCE_MS and COPY_ALL_REVERT_MS are defined and refe
 });
 
 t("MSG_LIMITS maps chat app limits and matches select options in markup", () => {
-  assert.match(html, /const MSG_LIMITS\s*=\s*\{\s*60000:"WhatsApp",\s*4096:"Telegram",\s*4000:"Slack",\s*2000:"Discord",\s*160:"SMS"\s*\};/, "MSG_LIMITS should map preset limits");
+  assert.match(html, /const DEFAULT_MSG_LIMIT\s*=\s*60000;/, "DEFAULT_MSG_LIMIT should name the 60000 WhatsApp default");
+  assert.match(html, /let msgLimit\s*=\s*DEFAULT_MSG_LIMIT;/, "msgLimit should start at DEFAULT_MSG_LIMIT");
+  assert.match(html, /const MSG_LIMITS\s*=\s*\{\s*\[DEFAULT_MSG_LIMIT\]:"WhatsApp",\s*4096:"Telegram",\s*4000:"Slack",\s*2000:"Discord",\s*160:"SMS"\s*\};/, "MSG_LIMITS should map preset limits with WhatsApp keyed off DEFAULT_MSG_LIMIT");
   for (const limit of [60000, 4096, 4000, 2000, 160]) {
     assert.match(html, new RegExp(`<option value="${limit}">`), `select should include option for ${limit}`);
   }
@@ -335,7 +337,21 @@ t("SID_LEN constant and chunkPrefixLen helper are defined", () => {
   assert.match(html, /const HEX_PER_BYTE\s*=\s*2;/, "HEX_PER_BYTE should name the two-hex-digits-per-byte ratio");
   assert.match(html, /const SID_LEN\s*=\s*6;/, "SID_LEN should be 6");
   assert.match(html, /new Uint8Array\(SID_LEN\/HEX_PER_BYTE\)/, "sid byte count should derive from SID_LEN / HEX_PER_BYTE");
-  assert.match(html, /const chunkPrefixLen\s*=\s*total\s*=>\s*4\s*\+\s*SID_LEN\s*\+\s*3\s*\+\s*2\s*\*\s*String\(total\)\.length;/, "chunkPrefixLen formula should account for brackets, SID, slash, and indices");
+  assert.match(html, /const WIRE_TAG_LEN\s*=\s*3;/, "WIRE_TAG_LEN should name the 3-char wire tag length");
+  assert.match(html, /const CHUNK_SEPARATORS\s*=\s*4;/, "CHUNK_SEPARATORS should name the four slashes");
+  assert.match(html, /const CHUNK_NUM_FIELDS\s*=\s*2;/, "CHUNK_NUM_FIELDS should name the index+total numeric fields");
+  assert.match(html, /const chunkPrefixLen\s*=\s*total\s*=>\s*WIRE_TAG_LEN\s*\+\s*CHUNK_SEPARATORS\s*\+\s*SID_LEN\s*\+\s*CHUNK_NUM_FIELDS\s*\*\s*String\(total\)\.length;/, "chunkPrefixLen should sum named tag, separators, SID, and numeric fields");
+});
+
+t("WIRE_TAG_LEN agrees with the actual wire tags it stands in for", () => {
+  // WIRE_TAG_LEN is a bare 3 in chunkPrefixLen's math; anchor it to the real tags so a future tag rename
+  // (e.g. a 4-char tag) can't leave the prefix-length formula silently under-counting.
+  const m = /const WIRE_TAG_LEN\s*=\s*(\d+);/.exec(html);
+  assert.ok(m, "WIRE_TAG_LEN should be defined");
+  const n = Number(m[1]);
+  for(const tag of ["PXT", "PXC", "PXD"]) assert.equal(tag.length, n, `wire tag ${tag} should be WIRE_TAG_LEN (${n}) chars`);
+  assert.match(html, /const tag\s*=\s*dense\s*\?\s*"PXD"\s*:\s*"PXT";/, "chunkify should still emit the PXD/PXT tags WIRE_TAG_LEN measures");
+  assert.match(html, /\(PXT\|PXC\|PXD\)/, "reassemble regex should still match the three tags");
 });
 
 t("maxChunkIndexFor and textBitsPerChar helpers are defined", () => {
