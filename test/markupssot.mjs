@@ -162,6 +162,11 @@ t("MSG_LIMITS maps chat app limits and matches select options in markup", () => 
   for (const limit of [60000, 4096, 4000, 2000, 160]) {
     assert.match(html, new RegExp(`<option value="${limit}">`), `select should include option for ${limit}`);
   }
+  // the chat-limit <option> for SMS carries its own "160" in markup, independent of SMS_LIMIT. Couple them:
+  // extract SMS_LIMIT's value and assert the SMS option uses exactly it, so the two can't drift apart.
+  const smsLimitVal = /const SMS_LIMIT\s*=\s*(\d+);/.exec(html);
+  assert.ok(smsLimitVal, "expected a SMS_LIMIT constant to read a value from");
+  assert.match(html, new RegExp(`<option value="${smsLimitVal[1]}">SMS \\(${smsLimitVal[1]}\\)</option>`), "the SMS <option> value and label should both equal SMS_LIMIT");
 });
 
 t("ALLOWED_IMG whitelist guards against non-raster image types", () => {
