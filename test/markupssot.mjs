@@ -335,7 +335,10 @@ t("SID_LEN constant and chunkPrefixLen helper are defined", () => {
   assert.match(html, /const HEX_PER_BYTE\s*=\s*2;/, "HEX_PER_BYTE should name the two-hex-digits-per-byte ratio");
   assert.match(html, /const SID_LEN\s*=\s*6;/, "SID_LEN should be 6");
   assert.match(html, /new Uint8Array\(SID_LEN\/HEX_PER_BYTE\)/, "sid byte count should derive from SID_LEN / HEX_PER_BYTE");
-  assert.match(html, /const chunkPrefixLen\s*=\s*total\s*=>\s*4\s*\+\s*SID_LEN\s*\+\s*3\s*\+\s*2\s*\*\s*String\(total\)\.length;/, "chunkPrefixLen formula should account for brackets, SID, slash, and indices");
+  assert.match(html, /const WIRE_TAG_LEN\s*=\s*3;/, "WIRE_TAG_LEN should name the 3-char wire tag length");
+  assert.match(html, /const CHUNK_SEPARATORS\s*=\s*4;/, "CHUNK_SEPARATORS should name the four slashes");
+  assert.match(html, /const CHUNK_NUM_FIELDS\s*=\s*2;/, "CHUNK_NUM_FIELDS should name the index+total numeric fields");
+  assert.match(html, /const chunkPrefixLen\s*=\s*total\s*=>\s*WIRE_TAG_LEN\s*\+\s*CHUNK_SEPARATORS\s*\+\s*SID_LEN\s*\+\s*CHUNK_NUM_FIELDS\s*\*\s*String\(total\)\.length;/, "chunkPrefixLen should sum named tag, separators, SID, and numeric fields");
 });
 
 t("maxChunkIndexFor and textBitsPerChar helpers are defined", () => {

@@ -570,7 +570,11 @@ const SID_LEN = 6;   // chunkify's session id: 3 random bytes rendered as hex (S
 // real prefix is 15, so the fit budget was 9 chars tighter than needed) and too small once a tiny
 // per-message limit pushes the part count to six digits (prefix 25) — where the meter then read "under
 // the limit" for a payload that had already spilled into another part.
-const chunkPrefixLen = total => 4 + SID_LEN + 3 + 2 * String(total).length;
+// the prefix's fixed parts, named rather than left as the bare literals 4 and 3:
+const WIRE_TAG_LEN = 3;        // "PXT" / "PXD" / "PXC" — every wire tag is 3 characters
+const CHUNK_SEPARATORS = 4;    // the four "/" in TAG/<sid>/<index>/<total>/
+const CHUNK_NUM_FIELDS = 2;    // <index> and <total>, both counted at total's digit width (index ≤ total)
+const chunkPrefixLen = total => WIRE_TAG_LEN + CHUNK_SEPARATORS + SID_LEN + CHUNK_NUM_FIELDS * String(total).length;
 // chunkPrefixLen()'s "index ≤ total" assumption holds for data chunks (index runs 1..total) but not for
 // parity chunks, whose index runs total+1..total+parityCount — past total, and so sometimes one digit
 // wider than it. Doubling total is a safe upper bound on the widest index chunkPrefixLen needs to reserve
