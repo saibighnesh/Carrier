@@ -321,7 +321,7 @@ t("RS14_META header size constant is defined", () => {
 });
 
 t("RS_BLOCK_CEILING codec ceiling map is defined", () => {
-  assert.match(html, /const RS_BLOCK_CEILING\s*=\s*\{\s*b64:\s*64,\s*dense:\s*GF14_ORDER\s*\};/, "RS_BLOCK_CEILING should map b64 to 64 and dense to GF14_ORDER");
+  assert.match(html, /const RS_BLOCK_CEILING\s*=\s*\{\s*b64:\s*B64_ALPHABET_SIZE,\s*dense:\s*GF14_ORDER\s*\};/, "RS_BLOCK_CEILING should derive both ceilings from their alphabet sizes (B64_ALPHABET_SIZE / GF14_ORDER)");
 });
 
 t("LOSS_PRIOR_A and LOSS_PRIOR_B beta prior constants are defined", () => {

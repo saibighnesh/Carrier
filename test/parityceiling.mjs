@@ -14,10 +14,10 @@ const src = [
   "const RS_BLOCK_CEILING = { b64: 64, dense: 16384 };",   // real value from index.html, pinned here since the GF(2^14) section it's normally derived from isn't loaded
   html.slice(html.indexOf("const RS_LEVELS ="), html.indexOf("const RS_TARGET =") + "const RS_TARGET = 0.99;".length),
   html.slice(html.indexOf("async function parityChunksB64"), html.indexOf("// B64V has 128 entries")),
-  "globalThis.__PC = { parityChunksB64, RS_BLOCK_CEILING, RS_BLOCK, setRsEncode: f => { rsEncode = f; } };",
+  "globalThis.__PC = { parityChunksB64, RS_BLOCK_CEILING, RS_BLOCK, B64_ALPHABET_SIZE, setRsEncode: f => { rsEncode = f; } };",
 ].join("\n");
 new Function(src)();
-const { parityChunksB64, RS_BLOCK_CEILING, RS_BLOCK, setRsEncode } = globalThis.__PC;
+const { parityChunksB64, RS_BLOCK_CEILING, RS_BLOCK, B64_ALPHABET_SIZE, setRsEncode } = globalThis.__PC;
 
 let pass = 0;
 const t = async (n, f) => { await f(); console.log("  ok  " + n); pass++; };
@@ -25,7 +25,11 @@ const t = async (n, f) => { await f(); console.log("  ok  " + n); pass++; };
 // pin the constant this file hardcodes above against the real one in index.html, so a future change to
 // RS_BLOCK_CEILING can't silently drift from what this test believes it's exercising
 await t("RS_BLOCK_CEILING.b64 in index.html is still 64 — the value this test's ceiling stub stands in for", () => {
-  assert.match(html, /const RS_BLOCK_CEILING = \{ b64: 64, dense: GF14_ORDER \};/);
+  assert.match(html, /const RS_BLOCK_CEILING = \{ b64: B64_ALPHABET_SIZE, dense: GF14_ORDER \};/);
+  // the b64 ceiling now derives from B64_ALPHABET_SIZE, so pin the VALUE too — the stub above and this
+  // file's block-count math stand in for 64, and the source regex alone wouldn't catch the alphabet size
+  // drifting away from it.
+  assert.equal(B64_ALPHABET_SIZE, 64, "B64_ALPHABET_SIZE should resolve to the 64-block b64 ceiling this test assumes");
 });
 
 await t("never encodes a block at or past the ceiling — checked before shard construction, not after", async () => {
