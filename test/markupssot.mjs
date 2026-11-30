@@ -805,6 +805,10 @@ t("payloadBytes and formatParts message inspection helpers are defined", () => {
 t("missingList and headerFlags diagnostic helpers are defined", () => {
   assert.match(html, /function missingList\(r\)\{/, "missingList function should be defined");
   assert.match(html, /function headerFlags\(s\)\{/, "headerFlags function should be defined");
+  // the byte count headerFlags sniffs to read MAGIC + flags is exactly HEADER_BYTES — it checks
+  // h.length < HEADER_BYTES right after — so request HEADER_BYTES, not a bare 5 that could drift from it.
+  assert.match(html, /densePrefixBytes\(s, HEADER_BYTES, dv === 2 \? DENSE2_BITS : DENSE_BITS\)/, "headerFlags should sniff HEADER_BYTES bytes, not a bare 5");
+  assert.doesNotMatch(html, /densePrefixBytes\(s, 5,/, "headerFlags must not hardcode the 5-byte header width");
 });
 
 t("maybeAutoReveal and clearReveal recovery state helpers are defined", () => {
