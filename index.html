@@ -1385,7 +1385,7 @@ const HEADER_BYTES = MAGIC.length + FLAGS_BYTES;
 // MIMELEN_MAX is the guard the single length byte imposes. buildPlain and parsePlain read the framing off
 // both, so the offset and the guard can't drift.
 const MIMELEN_FIELD = 1;                 // width of the length prefix, in bytes — fixed by the byte read/write
-const MIMELEN_MAX = (1 << BITS_PER_BYTE) - 1;   // 255 — the largest value one byte can hold
+const MIMELEN_MAX = BYTE_MASK;   // 255 — the largest value the one-byte length field can hold, i.e. a full byte
 // the shortest buffer parsePlain can read: the mime-length byte plus at least one more byte. unpack's
 // CRC branch adds this to CRC_BYTES to size its own floor, so the two can't drift.
 const PLAIN_MIN_BYTES = MIMELEN_FIELD + 1;

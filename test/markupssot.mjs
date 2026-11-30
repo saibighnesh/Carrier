@@ -612,7 +612,11 @@ t("buildPlain and parsePlain envelope helpers are defined", () => {
   assert.match(html, /const FLAGS_BYTES\s*=\s*1;/, "FLAGS_BYTES should name the one-byte flags field");
   assert.match(html, /const HEADER_BYTES\s*=\s*MAGIC\.length\s*\+\s*FLAGS_BYTES;/, "HEADER_BYTES should derive from MAGIC.length + FLAGS_BYTES");
   assert.match(html, /const MIMELEN_FIELD\s*=\s*1;/, "MIMELEN_FIELD should name the one-byte length prefix");
-  assert.match(html, /const MIMELEN_MAX\s*=\s*\(1\s*<<\s*BITS_PER_BYTE\)\s*-\s*1;/, "MIMELEN_MAX should be the one-byte maximum, derived from BITS_PER_BYTE");
+  // MIMELEN_MAX is the largest value a one-byte length field holds — identical to BYTE_MASK, already
+  // defined as (1 << BITS_PER_BYTE) - 1 for the codecs. Read that single constant rather than re-spell the
+  // same expression here, so the one-byte ceiling is defined in exactly one place.
+  assert.match(html, /const MIMELEN_MAX\s*=\s*BYTE_MASK;/, "MIMELEN_MAX should reuse BYTE_MASK, not re-derive the one-byte maximum");
+  assert.doesNotMatch(html, /const MIMELEN_MAX\s*=\s*\(1\s*<<\s*BITS_PER_BYTE\)\s*-\s*1;/, "MIMELEN_MAX must not re-spell BYTE_MASK's expression");
   assert.match(html, /if\(m\.length\s*>\s*MIMELEN_MAX\)/, "buildPlain should guard against MIMELEN_MAX");
   // PLAIN_MIN_BYTES: parsePlain's floor and unpack's CRC-branch floor must both read the one constant,
   // not re-inline MIMELEN_FIELD + 1 / CRC_BYTES + 2.
