@@ -490,6 +490,7 @@ t("CRC32_TABLE and crc32 checksum helper are defined", () => {
   // the generator polynomial is named, not left as an unexplained magic hex in the table-build expression.
   assert.match(html, /const CRC32_POLY\s*=\s*0xEDB88320;/, "CRC32_POLY should name the CRC-32/IEEE polynomial");
   assert.match(html, /\(c & 1\) \? \(CRC32_POLY \^ \(c >>> 1\)\)/, "CRC table build should XOR CRC32_POLY, not a bare 0xEDB88320");
+  assert.doesNotMatch(html, /\? \(0xEDB88320 \^/, "the CRC polynomial must stay named as CRC32_POLY, never re-inlined as raw hex");
   assert.match(html, /const CRC32_TABLE\s*=\s*\(\(\)=>\{/, "CRC32_TABLE precomputation should be defined");
   assert.match(html, /const t\s*=\s*new Uint32Array\(CRC_TABLE_SIZE\);/, "CRC32_TABLE should size from CRC_TABLE_SIZE");
   assert.match(html, /function crc32\(bytes\)\{/, "crc32 function should be defined");
