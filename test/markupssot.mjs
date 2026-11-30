@@ -487,6 +487,9 @@ t("CRC32_TABLE and crc32 checksum helper are defined", () => {
   assert.match(html, /CRC_TABLE_SIZE - 1\)\] \^ \(c >>> BITS_PER_BYTE\);/, "crc32's per-step shift should be BITS_PER_BYTE, not a bare 8");
   assert.match(html, /for\(let i=0;i<CRC_BYTES;i\+\+\) body\[plain\.length \+ i\] = \(crc >>> \(\(CRC_BYTES - 1 - i\) \* BITS_PER_BYTE\)\) & BYTE_MASK;/, "CRC trailer should be written big-endian off CRC_BYTES/BITS_PER_BYTE/BYTE_MASK");
   assert.match(html, /const CRC32_INIT\s*=\s*0xFFFFFFFF;/, "CRC32_INIT should name the all-ones register");
+  // the generator polynomial is named, not left as an unexplained magic hex in the table-build expression.
+  assert.match(html, /const CRC32_POLY\s*=\s*0xEDB88320;/, "CRC32_POLY should name the CRC-32/IEEE polynomial");
+  assert.match(html, /\(c & 1\) \? \(CRC32_POLY \^ \(c >>> 1\)\)/, "CRC table build should XOR CRC32_POLY, not a bare 0xEDB88320");
   assert.match(html, /const CRC32_TABLE\s*=\s*\(\(\)=>\{/, "CRC32_TABLE precomputation should be defined");
   assert.match(html, /const t\s*=\s*new Uint32Array\(CRC_TABLE_SIZE\);/, "CRC32_TABLE should size from CRC_TABLE_SIZE");
   assert.match(html, /function crc32\(bytes\)\{/, "crc32 function should be defined");
