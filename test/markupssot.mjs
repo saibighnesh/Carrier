@@ -200,6 +200,10 @@ t("MAGIC wire signature matches PXT1 format", () => {
   assert.ok(magicStr, "MAGIC should be derived from a string via TextEncoder");
   assert.equal(magicStr[1], "PXT1", "MAGIC's source string should be the PXT1 signature");
   assert.deepEqual([...new TextEncoder().encode(magicStr[1])], [0x50,0x58,0x54,0x31], "MAGIC should still encode to the canonical PXT1 bytes");
+  // the derived form is never runtime-eval'd by the suite (the container tests inject their own MAGIC), so
+  // this guard is the only thing holding it: forbid a regression to a hand-written hex array, which would
+  // reintroduce the exact string/bytes drift the change removed.
+  assert.doesNotMatch(html, /const MAGIC\s*=\s*\[\s*0x/, "MAGIC must stay derived from the PXT1 string, not revert to hand-written hex bytes");
   assert.match(html, /c\.set\(MAGIC,0\);/, "packPlain should prepend MAGIC");
   assert.match(html, /if\(c\[i\]!==MAGIC\[i\]\)\s*throw new Error\("This doesn't look like a Carrier message\."\);/, "parsePlain should validate MAGIC");
 });
@@ -622,6 +626,12 @@ t("buildPlain and parsePlain envelope helpers are defined", () => {
   // same expression here, so the one-byte ceiling is defined in exactly one place.
   assert.match(html, /const MIMELEN_MAX\s*=\s*BYTE_MASK;/, "MIMELEN_MAX should reuse BYTE_MASK, not re-derive the one-byte maximum");
   assert.doesNotMatch(html, /const MIMELEN_MAX\s*=\s*\(1\s*<<\s*BITS_PER_BYTE\)\s*-\s*1;/, "MIMELEN_MAX must not re-spell BYTE_MASK's expression");
+  // MIMELEN_MAX's resolved 255 is otherwise only pinned transitively (BITS_PER_BYTE=8 -> BYTE_MASK spelling
+  // -> this reuse), across separate test blocks. Compute it here from the source so the one-byte ceiling is
+  // asserted in one place: a change to any link that moved the value off 255 is caught locally.
+  const bpb = /const BITS_PER_BYTE\s*=\s*(\d+);/.exec(html);
+  assert.ok(bpb, "expected BITS_PER_BYTE to read a value from");
+  assert.equal((1 << Number(bpb[1])) - 1, 255, "MIMELEN_MAX (= BYTE_MASK) should still resolve to the one-byte maximum, 255");
   assert.match(html, /if\(m\.length\s*>\s*MIMELEN_MAX\)/, "buildPlain should guard against MIMELEN_MAX");
   // PLAIN_MIN_BYTES: parsePlain's floor and unpack's CRC-branch floor must both read the one constant,
   // not re-inline MIMELEN_FIELD + 1 / CRC_BYTES + 2.
