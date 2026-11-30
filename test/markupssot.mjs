@@ -194,7 +194,12 @@ t("CHUNK_RENDER_CAP and CHUNK_PREVIEW bounds are defined", () => {
 });
 
 t("MAGIC wire signature matches PXT1 format", () => {
-  assert.match(html, /const MAGIC\s*=\s*\[0x50,0x58,0x54,0x31\];/, "MAGIC should be [0x50,0x58,0x54,0x31]");
+  // MAGIC is derived from the "PXT1" string rather than hand-written hex, so the array can't disagree with
+  // the signature it is named for. Extract the source string and assert it encodes to the canonical bytes.
+  const magicStr = /const MAGIC\s*=\s*\[\.\.\.new TextEncoder\(\)\.encode\("([^"]+)"\)\];/.exec(html);
+  assert.ok(magicStr, "MAGIC should be derived from a string via TextEncoder");
+  assert.equal(magicStr[1], "PXT1", "MAGIC's source string should be the PXT1 signature");
+  assert.deepEqual([...new TextEncoder().encode(magicStr[1])], [0x50,0x58,0x54,0x31], "MAGIC should still encode to the canonical PXT1 bytes");
   assert.match(html, /c\.set\(MAGIC,0\);/, "packPlain should prepend MAGIC");
   assert.match(html, /if\(c\[i\]!==MAGIC\[i\]\)\s*throw new Error\("This doesn't look like a Carrier message\."\);/, "parsePlain should validate MAGIC");
 });

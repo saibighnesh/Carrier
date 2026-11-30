@@ -613,7 +613,9 @@ const CHUNK_RENDER_CAP = 200;     // cap DOM cards — tiny per-app limits (SMS)
 const CHUNK_PREVIEW = 280;        // chars of a chunk shown on a card; the full text is swapped in for printing
 // only these raster image types may be turned into a blob and opened — never text/html or svg (XSS)
 const ALLOWED_IMG = new Set(["image/webp","image/jpeg","image/png","image/gif","image/avif"]);
-const MAGIC = [0x50,0x58,0x54,0x31]; // "PXT1"
+// "PXT1" — Carrier payload signature (PXT + format version 1). Encode the string to its bytes rather than
+// hand-maintain the hex, so the array can't disagree with the name it is documented as.
+const MAGIC = [...new TextEncoder().encode("PXT1")]; // [0x50,0x58,0x54,0x31]
 
 const $ = s => document.querySelector(s);
 // whether the Send panel is the one currently on screen — checked at every point a Send-only async
