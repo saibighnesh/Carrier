@@ -613,7 +613,9 @@ const CHUNK_RENDER_CAP = 200;     // cap DOM cards — tiny per-app limits (SMS)
 const CHUNK_PREVIEW = 280;        // chars of a chunk shown on a card; the full text is swapped in for printing
 // only these raster image types may be turned into a blob and opened — never text/html or svg (XSS)
 const ALLOWED_IMG = new Set(["image/webp","image/jpeg","image/png","image/gif","image/avif"]);
-const MAGIC = [0x50,0x58,0x54,0x31]; // "PXT1"
+// "PXT1" — Carrier payload signature (PXT + format version 1). Encode the string to its bytes rather than
+// hand-maintain the hex, so the array can't disagree with the name it is documented as.
+const MAGIC = [...new TextEncoder().encode("PXT1")]; // [0x50,0x58,0x54,0x31]
 
 const $ = s => document.querySelector(s);
 // whether the Send panel is the one currently on screen — checked at every point a Send-only async
@@ -1386,7 +1388,7 @@ const HEADER_BYTES = MAGIC.length + FLAGS_BYTES;
 // MIMELEN_MAX is the guard the single length byte imposes. buildPlain and parsePlain read the framing off
 // both, so the offset and the guard can't drift.
 const MIMELEN_FIELD = 1;                 // width of the length prefix, in bytes — fixed by the byte read/write
-const MIMELEN_MAX = (1 << BITS_PER_BYTE) - 1;   // 255 — the largest value one byte can hold
+const MIMELEN_MAX = BYTE_MASK;   // 255 — the largest value the one-byte length field can hold, i.e. a full byte
 // the shortest buffer parsePlain can read: the mime-length byte plus at least one more byte. unpack's
 // CRC branch adds this to CRC_BYTES to size its own floor, so the two can't drift.
 const PLAIN_MIN_BYTES = MIMELEN_FIELD + 1;
