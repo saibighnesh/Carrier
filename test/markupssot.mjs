@@ -479,9 +479,18 @@ t("dec64 Base64 integer decoder helper is defined", () => {
 });
 
 t("CRC32_TABLE and crc32 checksum helper are defined", () => {
-  assert.match(html, /const CRC_TABLE_SIZE\s*=\s*1\s*<<\s*8;/, "CRC_TABLE_SIZE should name the per-byte-value entry count");
+  assert.match(html, /const CRC_TABLE_SIZE\s*=\s*1\s*<<\s*BITS_PER_BYTE;/, "CRC_TABLE_SIZE should size from BITS_PER_BYTE, not a bare 8");
+  assert.doesNotMatch(html, /const CRC_TABLE_SIZE\s*=\s*1\s*<<\s*8;/, "CRC_TABLE_SIZE must not re-hardcode the 8-bit byte width");
+  // the table-build inner loop walks one byte of bits, and the main loop shifts out one byte per step —
+  // both are bits-per-byte, so they must read BITS_PER_BYTE rather than a bare 8 that could drift from it.
+  assert.match(html, /for\(let k=0;k<BITS_PER_BYTE;k\+\+\) c = \(c & 1\)/, "CRC table build should iterate BITS_PER_BYTE times, not a bare 8");
+  assert.match(html, /CRC_TABLE_SIZE - 1\)\] \^ \(c >>> BITS_PER_BYTE\);/, "crc32's per-step shift should be BITS_PER_BYTE, not a bare 8");
   assert.match(html, /for\(let i=0;i<CRC_BYTES;i\+\+\) body\[plain\.length \+ i\] = \(crc >>> \(\(CRC_BYTES - 1 - i\) \* BITS_PER_BYTE\)\) & BYTE_MASK;/, "CRC trailer should be written big-endian off CRC_BYTES/BITS_PER_BYTE/BYTE_MASK");
   assert.match(html, /const CRC32_INIT\s*=\s*0xFFFFFFFF;/, "CRC32_INIT should name the all-ones register");
+  // the generator polynomial is named, not left as an unexplained magic hex in the table-build expression.
+  assert.match(html, /const CRC32_POLY\s*=\s*0xEDB88320;/, "CRC32_POLY should name the CRC-32/IEEE polynomial");
+  assert.match(html, /\(c & 1\) \? \(CRC32_POLY \^ \(c >>> 1\)\)/, "CRC table build should XOR CRC32_POLY, not a bare 0xEDB88320");
+  assert.doesNotMatch(html, /\? \(0xEDB88320 \^/, "the CRC polynomial must stay named as CRC32_POLY, never re-inlined as raw hex");
   assert.match(html, /const CRC32_TABLE\s*=\s*\(\(\)=>\{/, "CRC32_TABLE precomputation should be defined");
   assert.match(html, /const t\s*=\s*new Uint32Array\(CRC_TABLE_SIZE\);/, "CRC32_TABLE should size from CRC_TABLE_SIZE");
   assert.match(html, /function crc32\(bytes\)\{/, "crc32 function should be defined");
