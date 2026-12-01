@@ -3144,6 +3144,9 @@ function cancelFlash(btn){
 // bounded no matter how long the original image's name was. FALLBACK_STEM is the stem used when there is
 // no usable source name, and again when sanitising leaves it empty — one default for both paths.
 const FILENAME_STEM_MAX = 40, FALLBACK_STEM = "carrier";
+// random hex suffix on a saved filename, to avoid clobbering another save made within the same second.
+// toString(HEX_RADIX) yields "0.xxxx…"; skip the "0." (2 chars) and take SAVE_SUFFIX_HEX_CHARS hex digits.
+const SAVE_SUFFIX_SKIP = 2, SAVE_SUFFIX_HEX_CHARS = 4;
 $("#saveTxt").addEventListener("click", ()=>{
   if(!lastChunks.length) return;
   // prepend a human-readable header so a saved backup is self-documenting. The Receive parser only
@@ -3889,7 +3892,7 @@ bindZoom("thumb", ()=>{
 $("#save").addEventListener("click", ()=>{
   if(!recovered) return;
   const ts = localStamp();   // local YYYY-MM-DD-HH-MM-SS, so the saved image sorts by the user's own clock
-  const rand = Math.random().toString(HEX_RADIX).slice(2,6);   // avoid overwriting a prior save made within the same second
+  const rand = Math.random().toString(HEX_RADIX).slice(SAVE_SUFFIX_SKIP, SAVE_SUFFIX_SKIP + SAVE_SUFFIX_HEX_CHARS);   // avoid overwriting a prior save made within the same second
   const rimg = $("#rimg");
   const dims = (rimg.naturalWidth && rimg.naturalHeight) ? `-${rimg.naturalWidth}x${rimg.naturalHeight}` : "";   // record the pixel size in the filename
   downloadURL(recovered.url, `carrier-image-${ts}-${rand}${dims}.${recovered.ext}`);   // don't revoke — #rimg still uses this URL

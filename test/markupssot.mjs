@@ -417,6 +417,12 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
   assert.doesNotMatch(html, /post\.b\) \* 100\b/, "loss-rate percent should use PERCENT_SCALE, not a bare 100");
 });
 
+t("the saved-filename random suffix length is named", () => {
+  assert.match(html, /const SAVE_SUFFIX_SKIP\s*=\s*2,\s*SAVE_SUFFIX_HEX_CHARS\s*=\s*4;/, "the save-suffix skip and length should be named");
+  assert.match(html, /Math\.random\(\)\.toString\(HEX_RADIX\)\.slice\(SAVE_SUFFIX_SKIP, SAVE_SUFFIX_SKIP \+ SAVE_SUFFIX_HEX_CHARS\)/, "the random save suffix should slice by the named skip and length");
+  assert.doesNotMatch(html, /toString\(HEX_RADIX\)\.slice\(2,6\)/, "the save suffix must not hardcode slice(2,6)");
+});
+
 t("dense2CharCount, denseCharCount, and b64CharCount helpers are defined", () => {
   assert.match(html, /const DENSE_HDR_CHARS\s*=\s*1;/, "DENSE_HDR_CHARS should name the one leading header symbol");
   assert.match(html, /const dense2CharCount\s*=\s*byteLen\s*=>\s*DENSE_HDR_CHARS\s*\+\s*Math\.ceil\(byteLen\s*\*\s*BITS_PER_BYTE\s*\/\s*DENSE2_BITS\);/, "dense2CharCount should calculate header plus ceiling 14-bit symbols");
