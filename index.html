@@ -912,6 +912,10 @@ const RS_BLOCK = 32;   // data parts per coding block — loss is bursty, so kee
 // so the slice offsets below and this total can't drift apart.
 const RS_HDR_BLK = 1, RS_HDR_ROW = 1, RS_HDR_LEN = 4;
 const RS_META  = RS_HDR_BLK + RS_HDR_ROW + RS_HDR_LEN;   // 6
+// parity chunk indices run past <total>: the first is total + PARITY_INDEX_OFFSET, then +1 per row. The
+// receiver keeps them only because they are > total (see reassembleParse), so this offset just has to be
+// >= 1; naming it keeps the two encoders (Base64 and Compact) emitting the same numbering.
+const PARITY_INDEX_OFFSET = 1;
 const B64A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const B64_ALPHABET_SIZE = B64A.length;     // 64 symbols (= 2^B64_BITS) — the radix dec64 accumulates in
 const ASCII_CODE_COUNT = 128;              // B64V has one slot per 7-bit code; dec64 guards to this before indexing
@@ -1575,7 +1579,7 @@ async function parityChunksB64(b64, sid, total, per, level, tag){
     for(let i=0;i<n;i++) shards.push(b64ToSyms(core.slice((start+i)*per, (start+i+1)*per), per));
     const rows = await rsEncode(shards, rsParityCount(n, level, lastPlan));
     rows.forEach((row, j)=>{
-      out.push(`${tag}/${sid}/${total + 1 + seq}/${total}/` + B64A[blk] + B64A[j] + lenChars + symsToB64(row));
+      out.push(`${tag}/${sid}/${total + PARITY_INDEX_OFFSET + seq}/${total}/` + B64A[blk] + B64A[j] + lenChars + symsToB64(row));
       seq++;
     });
   }
@@ -1602,7 +1606,7 @@ async function parityChunksDense(text, sid, total, per, level, tag){
     for(let i=0;i<n;i++) shards.push(denseToSyms(text.slice((start+i)*per, (start+i+1)*per), per));
     const rows = await RS14.encode(shards, rsParityCount(n, level, lastPlan));
     rows.forEach((row, j)=>{
-      out.push(`${tag}/${sid}/${total + 1 + seq}/${total}/` + enc14(blk, 1) + enc14(j, 1) + lenChars + symsToDense(row));
+      out.push(`${tag}/${sid}/${total + PARITY_INDEX_OFFSET + seq}/${total}/` + enc14(blk, RS_HDR_BLK) + enc14(j, RS_HDR_ROW) + lenChars + symsToDense(row));
       seq++;
     });
   }

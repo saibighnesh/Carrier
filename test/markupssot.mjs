@@ -657,6 +657,23 @@ t("buildPlain and parsePlain envelope helpers are defined", () => {
 t("parityChunksB64 and parityChunksDense parity chunk generators are defined", () => {
   assert.match(html, /function parityChunksB64\(b64,\s*sid,\s*total,\s*per,\s*level,\s*tag\)\{/, "parityChunksB64 function should be defined");
   assert.match(html, /function parityChunksDense\(text,\s*sid,\s*total,\s*per,\s*level,\s*tag\)\{/, "parityChunksDense function should be defined");
+  // the Compact parity encoder writes the block/row header fields at the SAME widths the decoder slices
+  // them back at (RS_HDR_BLK / RS_HDR_ROW), not a bare 1 each, so encode and decode can't disagree.
+  assert.match(html, /enc14\(blk, RS_HDR_BLK\) \+ enc14\(j, RS_HDR_ROW\)/, "parityChunksDense should encode block/row at RS_HDR_BLK/RS_HDR_ROW widths");
+  assert.doesNotMatch(html, /enc14\(blk, 1\) \+ enc14\(j, 1\)/, "parityChunksDense must not hardcode width 1 for the block/row fields");
+  // both encoders number parity indices from total + PARITY_INDEX_OFFSET, not a bare + 1, so the two
+  // codec paths share one numbering rule.
+  assert.match(html, /const PARITY_INDEX_OFFSET\s*=\s*1;/, "PARITY_INDEX_OFFSET should name the first-parity-index offset past total");
+  const parityIdx = html.match(/\$\{total \+ PARITY_INDEX_OFFSET \+ seq\}/g) || [];
+  assert.equal(parityIdx.length, 2, "both parity encoders should index from total + PARITY_INDEX_OFFSET");
+  assert.doesNotMatch(html, /\$\{total \+ 1 \+ seq\}/, "neither parity encoder should re-inline the bare + 1 index offset");
+  // the Base64 parity path writes the block/row fields as a single character each (B64A[blk] / B64A[j]),
+  // which is only correct while RS_HDR_BLK and RS_HDR_ROW are 1. The Compact path adapts via enc14 widths,
+  // but the b64 path cannot, so pin the value: a change would silently corrupt Base64 parity headers.
+  assert.match(html, /const RS_HDR_BLK\s*=\s*(\d+),\s*RS_HDR_ROW\s*=\s*(\d+),/, "RS_HDR_BLK/RS_HDR_ROW should be numeric");
+  const hdrW = /const RS_HDR_BLK\s*=\s*(\d+),\s*RS_HDR_ROW\s*=\s*(\d+),/.exec(html);
+  assert.equal(hdrW[1], "1", "RS_HDR_BLK must be 1 — the Base64 parity path writes it as one character");
+  assert.equal(hdrW[2], "1", "RS_HDR_ROW must be 1 — the Base64 parity path writes it as one character");
 });
 
 t("reassembleParse message parsing helper is defined", () => {
