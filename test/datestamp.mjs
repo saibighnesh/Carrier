@@ -8,7 +8,11 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 const HTML = fileURLToPath(new URL("../index.html", import.meta.url));
 const html = readFileSync(HTML, "utf8");
+// pad2 now reads TIME_FIELD_DIGITS, declared just above the slice — inject the real declaration.
+const timeDigitsConst = /const TIME_FIELD_DIGITS\s*=\s*\d+;/.exec(html);
+assert.ok(timeDigitsConst, "expected a TIME_FIELD_DIGITS constant in index.html");
 const src = [
+  timeDigitsConst[0],
   html.slice(html.indexOf("const pad2"), html.indexOf("/* ---------- byte <-> base64")),
   "globalThis.__D = { pad2, localDate, localStamp };",
 ].join("\n");

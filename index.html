@@ -651,7 +651,8 @@ const fmtKB = b => b < BYTES_PER_KB ? b + " B" : b < BYTES_PER_MB ? (b/BYTES_PER
 // UTC, so a user behind UTC saving in the evening got tomorrow's date in both the .txt header ("saved
 // 2026-08-10" on the 9th) and the filename — and a user ahead of UTC saving after midnight got
 // yesterday's. A backup is read by a human in their own timezone; stamp it in theirs.
-const pad2 = n => String(n).padStart(2, "0");
+const TIME_FIELD_DIGITS = 2;   // month, day, hour, minute, second each render as two digits in a timestamp
+const pad2 = n => String(n).padStart(TIME_FIELD_DIGITS, "0");
 const localDate = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
 const localStamp = (d = new Date()) => `${localDate(d)}-${pad2(d.getHours())}-${pad2(d.getMinutes())}-${pad2(d.getSeconds())}`;
 
