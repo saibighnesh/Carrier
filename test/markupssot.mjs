@@ -430,6 +430,12 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
   assert.doesNotMatch(html, /post\.b\) \* 100\b/, "loss-rate percent should use PERCENT_SCALE, not a bare 100");
 });
 
+t("the fine-decimal probability threshold is named", () => {
+  assert.match(html, /const PCT_FINE_THRESHOLD\s*=\s*0\.999;/, "PCT_FINE_THRESHOLD should name the 99.9% second-decimal cutoff");
+  assert.match(html, /\(n \* PERCENT_SCALE\)\.toFixed\(n > PCT_FINE_THRESHOLD \? 2 : 1\)/, "the parity-plan percent should switch decimals at PCT_FINE_THRESHOLD");
+  assert.doesNotMatch(html, /n > 0\.999 \? 2 : 1/, "the decimal switch must not hardcode 0.999");
+});
+
 t("the compression percent display cap is named and derived from PERCENT_SCALE", () => {
   assert.match(html, /const COMPRESS_PCT_DISPLAY_CAP\s*=\s*PERCENT_SCALE\s*-\s*1;/, "COMPRESS_PCT_DISPLAY_CAP should be one below full percent, derived from PERCENT_SCALE");
   assert.match(html, /Math\.min\(COMPRESS_PCT_DISPLAY_CAP, Math\.round\(img\.length \/ origBytes \* PERCENT_SCALE\)\)/, "the % of original stat should clamp with COMPRESS_PCT_DISPLAY_CAP");
