@@ -235,6 +235,10 @@ t("pad2, localDate, and localStamp format local calendar dates and timestamps", 
 
 t("dense v1 codec constants are defined", () => {
   assert.match(html, /const DENSE_BASE\s*=\s*0x4E00;/, "DENSE_BASE should be 0x4E00");
+  // the CJK symbols are 3 UTF-8 bytes each; the Compact text-size estimate reads this rather than a bare 3.
+  assert.match(html, /const UTF8_BYTES_PER_DENSE_CHAR\s*=\s*3;/, "UTF8_BYTES_PER_DENSE_CHAR should name the 3-byte UTF-8 width of a CJK symbol");
+  assert.match(html, /fmtKB\(b64\.length \* UTF8_BYTES_PER_DENSE_CHAR\)/, "the Compact text-size estimate should use UTF8_BYTES_PER_DENSE_CHAR");
+  assert.doesNotMatch(html, /fmtKB\(b64\.length \* 3\)/, "the Compact text-size estimate must not hardcode the 3-byte width");
   assert.match(html, /const DENSE_BITS\s*=\s*12;/, "DENSE_BITS should be 12");
   assert.match(html, /const DENSE_MASK\s*=\s*\(1\s*<<\s*DENSE_BITS\)\s*-\s*1;/, "DENSE_MASK should derive from DENSE_BITS");
   assert.match(html, /const BITS_PER_BYTE\s*=\s*8;/, "BITS_PER_BYTE should be named");

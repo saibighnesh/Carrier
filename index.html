@@ -698,6 +698,7 @@ function b64ToBytes(b64){
 // non-Latin character drops SMS from GSM-7 (160 per segment) to UCS-2 (70). Hence opt-in, and steered by
 // the chat app rather than left as a trap.
 const DENSE_BASE = 0x4E00;   // first symbol
+const UTF8_BYTES_PER_DENSE_CHAR = 3;   // every symbol is a CJK ideograph (U+4E00..), which is 3 UTF-8 bytes
 const DENSE_BITS = 12;
 const DENSE_MASK = (1 << DENSE_BITS) - 1;    // 0xFFF — tied to DENSE_BITS so the two can't drift
 const BITS_PER_BYTE = 8;                      // one byte = 8 bits; used by the codecs and the CRC trailer
@@ -2268,7 +2269,7 @@ async function refresh(){
   // untrue for a Compact send — and it is the one tooltip a user checks when working out why the
   // character count halved, so a wrong answer there undermines the feature it is describing.
   $("#charOut").title = textCodec === "dense"
-    ? `≈ ${fmtKB(b64.length * 3)} of text once Compact-encoded (each character is 3 bytes of UTF-8)`
+    ? `≈ ${fmtKB(b64.length * UTF8_BYTES_PER_DENSE_CHAR)} of text once Compact-encoded (each character is 3 bytes of UTF-8)`
     : `≈ ${fmtKB(b64.length)} of text once Base64-encoded`;
   $("#msgOut").textContent = lastChunks.length;
   const dataCount = chunkDataCount(), parityCount = lastChunks.length - dataCount;
