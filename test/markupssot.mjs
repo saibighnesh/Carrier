@@ -365,8 +365,19 @@ t("targetBytes chunk payload formula is defined", () => {
 
 t("SID_LEN constant and chunkPrefixLen helper are defined", () => {
   assert.match(html, /const HEX_PER_BYTE\s*=\s*2;/, "HEX_PER_BYTE should name the two-hex-digits-per-byte ratio");
+  assert.match(html, /const HEX_RADIX\s*=\s*16;/, "HEX_RADIX should name the base-16 render radix");
   assert.match(html, /const SID_LEN\s*=\s*6;/, "SID_LEN should be 6");
   assert.match(html, /new Uint8Array\(SID_LEN\/HEX_PER_BYTE\)/, "sid byte count should derive from SID_LEN / HEX_PER_BYTE");
+  assert.match(html, /b\.toString\(HEX_RADIX\)\.padStart\(HEX_PER_BYTE,'0'\)/, "sid hex rendering should use HEX_RADIX, not a bare 16");
+  // HEX_RADIX converted two sites — the sid generator above and the save-suffix below. Guard the second
+  // use too, and forbid a bare toString(16) anywhere so neither can revert independently.
+  assert.match(html, /Math\.random\(\)\.toString\(HEX_RADIX\)/, "the save-suffix hex rendering should use HEX_RADIX too");
+  assert.doesNotMatch(html, /\.toString\(16\)/, "no hex rendering should hardcode the radix 16");
+  // invariant: a byte is HEX_PER_BYTE digits in base HEX_RADIX, so HEX_RADIX ** HEX_PER_BYTE must equal one
+  // byte's value range. Pin it so the two hex constants can't drift into an inconsistent pair.
+  const radix = Number(/const HEX_RADIX\s*=\s*(\d+);/.exec(html)[1]);
+  const perByte = Number(/const HEX_PER_BYTE\s*=\s*(\d+);/.exec(html)[1]);
+  assert.equal(radix ** perByte, 256, "HEX_RADIX ** HEX_PER_BYTE should be 256 — one byte's worth of hex digits");
   assert.match(html, /const WIRE_TAG_LEN\s*=\s*3;/, "WIRE_TAG_LEN should name the 3-char wire tag length");
   assert.match(html, /const CHUNK_SEPARATORS\s*=\s*4;/, "CHUNK_SEPARATORS should name the four slashes");
   assert.match(html, /const CHUNK_NUM_FIELDS\s*=\s*2;/, "CHUNK_NUM_FIELDS should name the index+total numeric fields");
@@ -412,6 +423,12 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
   assert.doesNotMatch(html, /\(ratio\*100\)/, "compression-ratio percent should use PERCENT_SCALE, not a bare 100");
   assert.doesNotMatch(html, /\(n \* 100\)/, "parity-plan percent should use PERCENT_SCALE, not a bare 100");
   assert.doesNotMatch(html, /post\.b\) \* 100\b/, "loss-rate percent should use PERCENT_SCALE, not a bare 100");
+});
+
+t("the saved-filename random suffix length is named", () => {
+  assert.match(html, /const SAVE_SUFFIX_SKIP\s*=\s*2,\s*SAVE_SUFFIX_HEX_CHARS\s*=\s*4;/, "the save-suffix skip and length should be named");
+  assert.match(html, /Math\.random\(\)\.toString\(HEX_RADIX\)\.slice\(SAVE_SUFFIX_SKIP, SAVE_SUFFIX_SKIP \+ SAVE_SUFFIX_HEX_CHARS\)/, "the random save suffix should slice by the named skip and length");
+  assert.doesNotMatch(html, /toString\(HEX_RADIX\)\.slice\(2,6\)/, "the save suffix must not hardcode slice(2,6)");
 });
 
 t("dense2CharCount, denseCharCount, and b64CharCount helpers are defined", () => {
