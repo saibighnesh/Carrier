@@ -639,6 +639,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const lsRemove = k => { try { localStorage.removeItem(k); } catch {} };
 // byte-size units for human-readable sizes and the oversized-input limits. Named once so fmtKB's
 // thresholds and every "over N MB" message divide by the same values rather than repeating 1048576.
+const PERCENT_SCALE = 100;   // fraction -> percentage: every "× 100" that turns a 0..1 ratio into a percent
 const BYTES_PER_KB = 1024, BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
 const KB_WHOLE_FROM = 100;   // in KB: at/above 100 KB, drop the decimal — three digits of KB don't need a tenth
 const fmtKB = b => b < BYTES_PER_KB ? b + " B" : b < BYTES_PER_MB ? (b/BYTES_PER_KB).toFixed(b < KB_WHOLE_FROM*BYTES_PER_KB ? 1 : 0) + " KB" : (b/BYTES_PER_MB).toFixed(1) + " MB";
@@ -2228,7 +2229,7 @@ async function refresh(){
     const smaller = img.length < origBytes;   // compare actual bytes, not the rounded percentage below —
     // a 0.3% shrink (e.g. 997 of 1000 bytes) rounds to 100%, and `pct < 100` alone called that "no smaller
     // than original" while claiming the opposite of what actually happened
-    const pct = Math.min(99, Math.round(img.length / origBytes * 100));   // capped at 99 so a real (if
+    const pct = Math.min(99, Math.round(img.length / origBytes * PERCENT_SCALE));   // capped at 99 so a real (if
     // tiny) reduction never displays as "100% of original" — a contradiction of the "smaller" label itself
     pctOrig = smaller ? ` · ${pct}% of original` : " · no smaller than original";
   }
@@ -2270,7 +2271,7 @@ async function refresh(){
   // not the raw limit, so at small app limits the % doesn't read "under" while already spilling to 2 parts
   const ratio = Math.min(1, b64.length / Math.max(1, msgLimit - chunkPrefixLen(lastChunks.length)));
   const meter = $("#meter"), fill = $("#meterFill");
-  const pct = (ratio*100).toFixed(0);
+  const pct = (ratio*PERCENT_SCALE).toFixed(0);
   fill.style.width = pct + "%";
   $("#meterTrack").setAttribute("aria-valuenow", pct);
   // when the payload spills past one message the fill pins at 100%, which alone tells a screen-reader
@@ -2364,7 +2365,7 @@ function showPlan(){
   // the addressable-block ceiling differs by codec — see RS_BLOCK_CEILING
   const ceiling = textCodec === "dense" ? RS_BLOCK_CEILING.dense : RS_BLOCK_CEILING.b64;
   const post = lossPosterior();
-  const pct = n => (n * 100).toFixed(n > 0.999 ? 2 : 1);
+  const pct = n => (n * PERCENT_SCALE).toFixed(n > 0.999 ? 2 : 1);
   // Quote the rate the planner is ACTUALLY using — the posterior mean — not the raw observed fraction.
   // Those differ, and by a lot early on: 4 losses in 26 parts is 15.4% raw but 6.6% posterior, because the
   // prior still carries weight. Stating the raw figure while computing from the posterior would let the
@@ -2391,7 +2392,7 @@ function showPlan(){
     el.className = prob >= RS_TARGET ? "note ok" : "note warn";
     el.textContent = `${extra} recovery message${extra!==1?"s":""}: about ${pct(prob)}% chance this arrives complete, at ${basis}.`
       + (bare ? ` ${bare} part${bare!==1?"s":""} can't be covered by recovery.` : "")
-      + (prob < RS_TARGET ? ` Auto would pick a level that clears ${Math.round(RS_TARGET * 100)}% where it can.` : "");
+      + (prob < RS_TARGET ? ` Auto would pick a level that clears ${Math.round(RS_TARGET * PERCENT_SCALE)}% where it can.` : "");
   }
   el.classList.remove("hidden");
 }
@@ -2409,7 +2410,7 @@ function showLossHistory(){
   const post = lossPosterior();
   const el = $("#lossNote"), txt = $("#lossText");
   if(!post.seen){ el.classList.add("hidden"); txt.textContent = ""; return; }
-  const rate = (post.a / (post.a + post.b) * 100).toFixed(1);
+  const rate = (post.a / (post.a + post.b) * PERCENT_SCALE).toFixed(1);
   txt.textContent = `${activeAppName("This app")}: ${post.lost} of ${post.seen} parts lost so far, so recovery plans for about ${rate}%.`;
   el.classList.remove("hidden");
 }
@@ -3429,7 +3430,7 @@ function updateProgress(){
       }
     } else lockedPrompted = false;
   } else {
-    const pct = Math.round(r.have / r.total * 100);   // how far along the reassembly is, by part count
+    const pct = Math.round(r.have / r.total * PERCENT_SCALE);   // how far along the reassembly is, by part count
     // project the finished size from what has landed. A receiver watching a long send has no idea whether
     // they are waiting on 40 KB or 4 MB, and the size only appeared once the set was already complete —
     // by which point it answers nothing. Base64 decodes to 3/4 its length, and the parts are near-uniform,

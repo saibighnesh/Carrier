@@ -281,7 +281,7 @@ t("RS_TARGET and RS_COST_CAP Reed-Solomon tuning constants are defined", () => {
   assert.match(html, /const RS_TARGET\s*=\s*0\.99;/, "RS_TARGET should be 0.99");
   assert.match(html, /const RS_COST_CAP\s*=\s*0\.5;/, "RS_COST_CAP should be 0.5");
   // the recovery note's target percentage must track RS_TARGET, not reintroduce a hardcoded 99.
-  assert.match(html, /clears \$\{Math\.round\(RS_TARGET \* 100\)\}% where it can\./, "recovery note should derive its target percentage from RS_TARGET");
+  assert.match(html, /clears \$\{Math\.round\(RS_TARGET \* PERCENT_SCALE\)\}% where it can\./, "recovery note should derive its target percentage from RS_TARGET and PERCENT_SCALE");
   assert.doesNotMatch(html, /clears 99% where it can/, "recovery note should not hardcode the target percentage");
 });
 
@@ -396,6 +396,16 @@ t("fmtKB byte formatting helper is defined", () => {
   assert.match(html, /const KB_WHOLE_FROM\s*=\s*100;/, "KB_WHOLE_FROM should name the whole-number KB threshold");
   assert.match(html, /const fmtKB\s*=\s*b\s*=>\s*b\s*<\s*BYTES_PER_KB\s*\?\s*b\s*\+\s*" B"/, "fmtKB should format bytes with B, KB, or MB units");
   assert.match(html, /\.toFixed\(b\s*<\s*KB_WHOLE_FROM\s*\*\s*BYTES_PER_KB\s*\?\s*1\s*:\s*0\)/, "fmtKB should switch decimals at KB_WHOLE_FROM");
+});
+
+t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
+  assert.match(html, /const PERCENT_SCALE\s*=\s*100;/, "PERCENT_SCALE should name the 100 that turns a ratio into a percent");
+  // every ratio-to-percent conversion should read PERCENT_SCALE — six call sites across the stats line,
+  // the parity-plan note, the loss rate and the reassembly progress. None should re-inline a bare * 100.
+  const uses = html.match(/\*\s*PERCENT_SCALE\b/g) || [];
+  assert.ok(uses.length >= 6, `expected at least 6 PERCENT_SCALE conversions, found ${uses.length}`);
+  assert.doesNotMatch(html, /\/ origBytes \* 100\b/, "compression percent should use PERCENT_SCALE, not a bare 100");
+  assert.doesNotMatch(html, /r\.total \* 100\b/, "reassembly percent should use PERCENT_SCALE, not a bare 100");
 });
 
 t("dense2CharCount, denseCharCount, and b64CharCount helpers are defined", () => {
