@@ -1602,7 +1602,7 @@ async function parityChunksDense(text, sid, total, per, level, tag){
     for(let i=0;i<n;i++) shards.push(denseToSyms(text.slice((start+i)*per, (start+i+1)*per), per));
     const rows = await RS14.encode(shards, rsParityCount(n, level, lastPlan));
     rows.forEach((row, j)=>{
-      out.push(`${tag}/${sid}/${total + 1 + seq}/${total}/` + enc14(blk, 1) + enc14(j, 1) + lenChars + symsToDense(row));
+      out.push(`${tag}/${sid}/${total + 1 + seq}/${total}/` + enc14(blk, RS_HDR_BLK) + enc14(j, RS_HDR_ROW) + lenChars + symsToDense(row));
       seq++;
     });
   }

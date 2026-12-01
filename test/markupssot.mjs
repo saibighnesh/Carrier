@@ -657,6 +657,10 @@ t("buildPlain and parsePlain envelope helpers are defined", () => {
 t("parityChunksB64 and parityChunksDense parity chunk generators are defined", () => {
   assert.match(html, /function parityChunksB64\(b64,\s*sid,\s*total,\s*per,\s*level,\s*tag\)\{/, "parityChunksB64 function should be defined");
   assert.match(html, /function parityChunksDense\(text,\s*sid,\s*total,\s*per,\s*level,\s*tag\)\{/, "parityChunksDense function should be defined");
+  // the Compact parity encoder writes the block/row header fields at the SAME widths the decoder slices
+  // them back at (RS_HDR_BLK / RS_HDR_ROW), not a bare 1 each, so encode and decode can't disagree.
+  assert.match(html, /enc14\(blk, RS_HDR_BLK\) \+ enc14\(j, RS_HDR_ROW\)/, "parityChunksDense should encode block/row at RS_HDR_BLK/RS_HDR_ROW widths");
+  assert.doesNotMatch(html, /enc14\(blk, 1\) \+ enc14\(j, 1\)/, "parityChunksDense must not hardcode width 1 for the block/row fields");
 });
 
 t("reassembleParse message parsing helper is defined", () => {
