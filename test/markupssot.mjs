@@ -235,6 +235,17 @@ t("pad2, localDate, and localStamp format local calendar dates and timestamps", 
 
 t("dense v1 codec constants are defined", () => {
   assert.match(html, /const DENSE_BASE\s*=\s*0x4E00;/, "DENSE_BASE should be 0x4E00");
+  // the CJK symbols are 3 UTF-8 bytes each; the Compact text-size estimate reads this rather than a bare 3.
+  assert.match(html, /const UTF8_BYTES_PER_DENSE_CHAR\s*=\s*3;/, "UTF8_BYTES_PER_DENSE_CHAR should name the 3-byte UTF-8 width of a CJK symbol");
+  assert.match(html, /fmtKB\(b64\.length \* UTF8_BYTES_PER_DENSE_CHAR\)/, "the Compact text-size estimate should use UTF8_BYTES_PER_DENSE_CHAR");
+  assert.doesNotMatch(html, /fmtKB\(b64\.length \* 3\)/, "the Compact text-size estimate must not hardcode the 3-byte width");
+  // justify the 3: a codepoint is exactly 3 UTF-8 bytes only across U+0800..U+FFFF. Confirm the entire
+  // dense symbol range (DENSE_BASE .. DENSE_BASE + the 14-bit max) stays inside that window, so every
+  // symbol really is 3 bytes and the constant isn't just asserted but true of the alphabet it describes.
+  const base = Number(/const DENSE_BASE\s*=\s*(0x[0-9A-Fa-f]+);/.exec(html)[1]);
+  const d2bits = Number(/const DENSE2_BITS\s*=\s*(\d+);/.exec(html)[1]);
+  const maxSym = base + ((1 << d2bits) - 1);
+  assert.ok(base >= 0x0800 && maxSym <= 0xFFFF, `dense symbols U+${base.toString(16)}..U+${maxSym.toString(16)} must stay in the 3-byte UTF-8 range (U+0800..U+FFFF)`);
   assert.match(html, /const DENSE_BITS\s*=\s*12;/, "DENSE_BITS should be 12");
   assert.match(html, /const DENSE_MASK\s*=\s*\(1\s*<<\s*DENSE_BITS\)\s*-\s*1;/, "DENSE_MASK should derive from DENSE_BITS");
   assert.match(html, /const BITS_PER_BYTE\s*=\s*8;/, "BITS_PER_BYTE should be named");
