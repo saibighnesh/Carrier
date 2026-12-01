@@ -404,8 +404,14 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
   // the parity-plan note, the loss rate and the reassembly progress. None should re-inline a bare * 100.
   const uses = html.match(/\*\s*PERCENT_SCALE\b/g) || [];
   assert.ok(uses.length >= 6, `expected at least 6 PERCENT_SCALE conversions, found ${uses.length}`);
+  // forbid a bare * 100 at every one of the six converted sites, not just a couple — otherwise a single
+  // reverted conversion could slip back in unnoticed.
   assert.doesNotMatch(html, /\/ origBytes \* 100\b/, "compression percent should use PERCENT_SCALE, not a bare 100");
   assert.doesNotMatch(html, /r\.total \* 100\b/, "reassembly percent should use PERCENT_SCALE, not a bare 100");
+  assert.doesNotMatch(html, /RS_TARGET \* 100\b/, "recovery-target percent should use PERCENT_SCALE, not a bare 100");
+  assert.doesNotMatch(html, /\(ratio\*100\)/, "compression-ratio percent should use PERCENT_SCALE, not a bare 100");
+  assert.doesNotMatch(html, /\(n \* 100\)/, "parity-plan percent should use PERCENT_SCALE, not a bare 100");
+  assert.doesNotMatch(html, /post\.b\) \* 100\b/, "loss-rate percent should use PERCENT_SCALE, not a bare 100");
 });
 
 t("dense2CharCount, denseCharCount, and b64CharCount helpers are defined", () => {
