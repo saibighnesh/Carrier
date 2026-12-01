@@ -369,7 +369,15 @@ t("SID_LEN constant and chunkPrefixLen helper are defined", () => {
   assert.match(html, /const SID_LEN\s*=\s*6;/, "SID_LEN should be 6");
   assert.match(html, /new Uint8Array\(SID_LEN\/HEX_PER_BYTE\)/, "sid byte count should derive from SID_LEN / HEX_PER_BYTE");
   assert.match(html, /b\.toString\(HEX_RADIX\)\.padStart\(HEX_PER_BYTE,'0'\)/, "sid hex rendering should use HEX_RADIX, not a bare 16");
-  assert.doesNotMatch(html, /b\.toString\(16\)/, "sid rendering must not hardcode the hex radix 16");
+  // HEX_RADIX converted two sites — the sid generator above and the save-suffix below. Guard the second
+  // use too, and forbid a bare toString(16) anywhere so neither can revert independently.
+  assert.match(html, /Math\.random\(\)\.toString\(HEX_RADIX\)/, "the save-suffix hex rendering should use HEX_RADIX too");
+  assert.doesNotMatch(html, /\.toString\(16\)/, "no hex rendering should hardcode the radix 16");
+  // invariant: a byte is HEX_PER_BYTE digits in base HEX_RADIX, so HEX_RADIX ** HEX_PER_BYTE must equal one
+  // byte's value range. Pin it so the two hex constants can't drift into an inconsistent pair.
+  const radix = Number(/const HEX_RADIX\s*=\s*(\d+);/.exec(html)[1]);
+  const perByte = Number(/const HEX_PER_BYTE\s*=\s*(\d+);/.exec(html)[1]);
+  assert.equal(radix ** perByte, 256, "HEX_RADIX ** HEX_PER_BYTE should be 256 — one byte's worth of hex digits");
   assert.match(html, /const WIRE_TAG_LEN\s*=\s*3;/, "WIRE_TAG_LEN should name the 3-char wire tag length");
   assert.match(html, /const CHUNK_SEPARATORS\s*=\s*4;/, "CHUNK_SEPARATORS should name the four slashes");
   assert.match(html, /const CHUNK_NUM_FIELDS\s*=\s*2;/, "CHUNK_NUM_FIELDS should name the index+total numeric fields");
