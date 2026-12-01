@@ -434,6 +434,10 @@ t("the fine-decimal probability threshold is named", () => {
   assert.match(html, /const PCT_FINE_THRESHOLD\s*=\s*0\.999;/, "PCT_FINE_THRESHOLD should name the 99.9% second-decimal cutoff");
   assert.match(html, /\(n \* PERCENT_SCALE\)\.toFixed\(n > PCT_FINE_THRESHOLD \? 2 : 1\)/, "the parity-plan percent should switch decimals at PCT_FINE_THRESHOLD");
   assert.doesNotMatch(html, /n > 0\.999 \? 2 : 1/, "the decimal switch must not hardcode 0.999");
+  // it is a probability cutoff: if it were >= 1 the `n > PCT_FINE_THRESHOLD` test could never fire for a
+  // probability (n <= 1) and the second decimal would be silently dead. Pin it to the open interval (0,1).
+  const thr = Number(/const PCT_FINE_THRESHOLD\s*=\s*([\d.]+);/.exec(html)[1]);
+  assert.ok(thr > 0 && thr < 1, "PCT_FINE_THRESHOLD must be a probability strictly between 0 and 1");
 });
 
 t("the compression percent display cap is named and derived from PERCENT_SCALE", () => {
