@@ -425,6 +425,12 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
   assert.doesNotMatch(html, /post\.b\) \* 100\b/, "loss-rate percent should use PERCENT_SCALE, not a bare 100");
 });
 
+t("the compression percent display cap is named and derived from PERCENT_SCALE", () => {
+  assert.match(html, /const COMPRESS_PCT_DISPLAY_CAP\s*=\s*PERCENT_SCALE\s*-\s*1;/, "COMPRESS_PCT_DISPLAY_CAP should be one below full percent, derived from PERCENT_SCALE");
+  assert.match(html, /Math\.min\(COMPRESS_PCT_DISPLAY_CAP, Math\.round\(img\.length \/ origBytes \* PERCENT_SCALE\)\)/, "the % of original stat should clamp with COMPRESS_PCT_DISPLAY_CAP");
+  assert.doesNotMatch(html, /Math\.min\(99,/, "the compression percent must not hardcode the 99 cap");
+});
+
 t("the saved-filename random suffix length is named", () => {
   assert.match(html, /const SAVE_SUFFIX_SKIP\s*=\s*2,\s*SAVE_SUFFIX_HEX_CHARS\s*=\s*4;/, "the save-suffix skip and length should be named");
   assert.match(html, /Math\.random\(\)\.toString\(HEX_RADIX\)\.slice\(SAVE_SUFFIX_SKIP, SAVE_SUFFIX_SKIP \+ SAVE_SUFFIX_HEX_CHARS\)/, "the random save suffix should slice by the named skip and length");

@@ -641,6 +641,9 @@ const lsRemove = k => { try { localStorage.removeItem(k); } catch {} };
 // byte-size units for human-readable sizes and the oversized-input limits. Named once so fmtKB's
 // thresholds and every "over N MB" message divide by the same values rather than repeating 1048576.
 const PERCENT_SCALE = 100;   // fraction -> percentage: every "× 100" that turns a 0..1 ratio into a percent
+// cap the "% of original" stat one below 100: a genuine but tiny reduction (e.g. 997 of 1000 bytes) rounds
+// to 100 and would contradict the "smaller" label, so clamp it to this and never display a flat 100%.
+const COMPRESS_PCT_DISPLAY_CAP = PERCENT_SCALE - 1;
 const BYTES_PER_KB = 1024, BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
 const KB_WHOLE_FROM = 100;   // in KB: at/above 100 KB, drop the decimal — three digits of KB don't need a tenth
 const fmtKB = b => b < BYTES_PER_KB ? b + " B" : b < BYTES_PER_MB ? (b/BYTES_PER_KB).toFixed(b < KB_WHOLE_FROM*BYTES_PER_KB ? 1 : 0) + " KB" : (b/BYTES_PER_MB).toFixed(1) + " MB";
@@ -2234,7 +2237,7 @@ async function refresh(){
     const smaller = img.length < origBytes;   // compare actual bytes, not the rounded percentage below —
     // a 0.3% shrink (e.g. 997 of 1000 bytes) rounds to 100%, and `pct < 100` alone called that "no smaller
     // than original" while claiming the opposite of what actually happened
-    const pct = Math.min(99, Math.round(img.length / origBytes * PERCENT_SCALE));   // capped at 99 so a real (if
+    const pct = Math.min(COMPRESS_PCT_DISPLAY_CAP, Math.round(img.length / origBytes * PERCENT_SCALE));   // capped just under full (if
     // tiny) reduction never displays as "100% of original" — a contradiction of the "smaller" label itself
     pctOrig = smaller ? ` · ${pct}% of original` : " · no smaller than original";
   }
