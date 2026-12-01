@@ -880,6 +880,15 @@ t("updateProgress reception progress display helper is defined", () => {
 
 t("payloadBytes and formatParts message inspection helpers are defined", () => {
   assert.match(html, /function payloadBytes\(r\)\{/, "payloadBytes function should be defined");
+  // payloadBytes' Base64 branch inverts b64CharCount (chars -> bytes), so it must read the SAME
+  // B64_CYCLE_BYTES / B64_CYCLE_CHARS cycle, not a hardcoded 3 / 4 that could drift from the forward map.
+  assert.match(html, /Math\.floor\(r\.s\.length \* B64_CYCLE_BYTES \/ B64_CYCLE_CHARS\)/, "payloadBytes should derive Base64 bytes from the named cycle");
+  assert.doesNotMatch(html, /Math\.floor\(r\.s\.length \* 3 \/ 4\)/, "payloadBytes must not hardcode the Base64 3/4 ratio");
+  // pin the resolved ratio locally: payloadBytes estimates B64_CYCLE_BYTES bytes per B64_CYCLE_CHARS
+  // characters, which must stay the Base64 3-per-4 cycle or the pre-reveal size estimate silently shifts.
+  const cyc = /const B64_CYCLE_BYTES\s*=\s*(\d+),\s*B64_CYCLE_CHARS\s*=\s*(\d+);/.exec(html);
+  assert.equal(cyc[1], "3", "B64_CYCLE_BYTES should be 3 — payloadBytes' Base64 byte estimate depends on it");
+  assert.equal(cyc[2], "4", "B64_CYCLE_CHARS should be 4 — payloadBytes' Base64 byte estimate depends on it");
   assert.match(html, /function formatParts\(nums\)\{/, "formatParts function should be defined");
 });
 
