@@ -226,6 +226,9 @@ t("pad2, localDate, and localStamp format local calendar dates and timestamps", 
   assert.match(html, /const TIME_FIELD_DIGITS\s*=\s*2;/, "TIME_FIELD_DIGITS should name the two-digit timestamp field width");
   assert.match(html, /const pad2\s*=\s*n\s*=>\s*String\(n\)\.padStart\(TIME_FIELD_DIGITS,\s*"0"\);/, "pad2 should pad to TIME_FIELD_DIGITS, not a bare 2");
   assert.doesNotMatch(html, /padStart\(2,\s*"0"\)/, "pad2 must not hardcode the 2-digit width");
+  // localDate/localStamp build a fixed-width YYYY-MM-DD-HH-MM-SS layout that assumes two-digit fields;
+  // pin the value so a change to TIME_FIELD_DIGITS can't quietly reshape every saved filename's timestamp.
+  assert.equal(Number(/const TIME_FIELD_DIGITS\s*=\s*(\d+);/.exec(html)[1]), 2, "TIME_FIELD_DIGITS must be 2 — the timestamp layout depends on two-digit fields");
   assert.match(html, /const localDate\s*=\s*\(d\s*=\s*new Date\(\)\)\s*=>\s*`\$\{d\.getFullYear\(\)\}-\$\{pad2\(d\.getMonth\(\)\+1\)\}-\$\{pad2\(d\.getDate\(\)\)\}`;/, "localDate should format local YYYY-MM-DD");
   assert.match(html, /const localStamp\s*=\s*\(d\s*=\s*new Date\(\)\)\s*=>\s*`\$\{localDate\(d\)\}-\$\{pad2\(d\.getHours\(\)\)\}-\$\{pad2\(d\.getMinutes\(\)\)\}-\$\{pad2\(d\.getSeconds\(\)\)\}`;/, "localStamp should format local YYYY-MM-DD-HH-MM-SS");
 });
