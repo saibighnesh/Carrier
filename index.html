@@ -1388,6 +1388,10 @@ const ENC_OVERHEAD = SALT_BYTES + IV_BYTES + GCM_TAG_BYTES;
 // the "5" (header length) and "4" (flags offset) at each end. FLAGS_BYTES names the one-byte flags field.
 const FLAGS_BYTES = 1;
 const HEADER_BYTES = MAGIC.length + FLAGS_BYTES;
+// how many Base64 characters headerFlags decodes to recover HEADER_BYTES bytes when sniffing a payload.
+// Rounded up to a whole 4-char Base64 group (8 chars = 6 bytes >= HEADER_BYTES), so the header always
+// lands fully inside the decoded prefix regardless of Base64's 4-char -> 3-byte quantum.
+const HEADER_SNIFF_B64_CHARS = 8;
 // mime-length prefix: exactly one byte (written and read as out[0] / bytes[0]), so the value it can hold
 // caps at one byte's worth. MIMELEN_FIELD names that one-byte offset the image bytes start after;
 // MIMELEN_MAX is the guard the single length byte imposes. buildPlain and parsePlain read the framing off
@@ -3497,7 +3501,7 @@ function headerFlags(s){
     // settles it, exactly as unpack() already decides. The HEADER_BYTES (MAGIC + flags) required take 4
     // characters at v1's 12 bits each, 3 at v2's 14, or 8 for Base64's 6.
     const dv = denseVersionOf(s);
-    const h = dv ? densePrefixBytes(s, HEADER_BYTES, dv === 2 ? DENSE2_BITS : DENSE_BITS) : b64ToBytes(s.slice(0, 8));
+    const h = dv ? densePrefixBytes(s, HEADER_BYTES, dv === 2 ? DENSE2_BITS : DENSE_BITS) : b64ToBytes(s.slice(0, HEADER_SNIFF_B64_CHARS));
     if(!h || h.length < HEADER_BYTES || !MAGIC.every((m,i)=>h[i]===m)) return null;
     return h[MAGIC.length];   // flags byte sits right after MAGIC — the offset pack() writes it at
   }catch{ return null; }

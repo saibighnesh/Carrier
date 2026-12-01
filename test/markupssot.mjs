@@ -847,6 +847,19 @@ t("missingList and headerFlags diagnostic helpers are defined", () => {
   // h.length < HEADER_BYTES right after — so request HEADER_BYTES, not a bare 5 that could drift from it.
   assert.match(html, /densePrefixBytes\(s, HEADER_BYTES, dv === 2 \? DENSE2_BITS : DENSE_BITS\)/, "headerFlags should sniff HEADER_BYTES bytes, not a bare 5");
   assert.doesNotMatch(html, /densePrefixBytes\(s, 5,/, "headerFlags must not hardcode the 5-byte header width");
+  // the Base64 sniff branch takes a fixed number of leading characters; name it rather than leave a bare 8.
+  assert.match(html, /const HEADER_SNIFF_B64_CHARS\s*=\s*8;/, "HEADER_SNIFF_B64_CHARS should name the Base64 sniff length");
+  assert.match(html, /b64ToBytes\(s\.slice\(0, HEADER_SNIFF_B64_CHARS\)\)/, "headerFlags' Base64 branch should slice HEADER_SNIFF_B64_CHARS, not a bare 8");
+  assert.doesNotMatch(html, /b64ToBytes\(s\.slice\(0, 8\)\)/, "headerFlags must not hardcode the 8-char Base64 sniff length");
+  // correctness pin: HEADER_SNIFF_B64_CHARS must actually cover HEADER_BYTES. 8 Base64 chars carry
+  // floor(8 * B64_BITS / BITS_PER_BYTE) bytes; that must be >= HEADER_BYTES (MAGIC "PXT1" = 4, + FLAGS_BYTES),
+  // or the sniff would under-read the header. Catch a future header growth that outruns the sniff length.
+  const sniff = Number(/const HEADER_SNIFF_B64_CHARS\s*=\s*(\d+);/.exec(html)[1]);
+  const b64bits = Number(/const B64_BITS\s*=\s*(\d+);/.exec(html)[1]);
+  const bpb = Number(/const BITS_PER_BYTE\s*=\s*(\d+);/.exec(html)[1]);
+  const flagsBytes = Number(/const FLAGS_BYTES\s*=\s*(\d+);/.exec(html)[1]);
+  const headerBytes = [...new TextEncoder().encode("PXT1")].length + flagsBytes;
+  assert.ok(Math.floor(sniff * b64bits / bpb) >= headerBytes, `HEADER_SNIFF_B64_CHARS (${sniff}) must cover HEADER_BYTES (${headerBytes}) bytes`);
 });
 
 t("maybeAutoReveal and clearReveal recovery state helpers are defined", () => {
