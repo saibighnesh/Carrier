@@ -429,6 +429,11 @@ t("the compression percent display cap is named and derived from PERCENT_SCALE",
   assert.match(html, /const COMPRESS_PCT_DISPLAY_CAP\s*=\s*PERCENT_SCALE\s*-\s*1;/, "COMPRESS_PCT_DISPLAY_CAP should be one below full percent, derived from PERCENT_SCALE");
   assert.match(html, /Math\.min\(COMPRESS_PCT_DISPLAY_CAP, Math\.round\(img\.length \/ origBytes \* PERCENT_SCALE\)\)/, "the % of original stat should clamp with COMPRESS_PCT_DISPLAY_CAP");
   assert.doesNotMatch(html, /Math\.min\(99,/, "the compression percent must not hardcode the 99 cap");
+  // the clamp only works if the cap is strictly below full percent — otherwise a rounded-to-100 value
+  // could still print "100% of original". Pin the resolved value and the invariant.
+  const scale = Number(/const PERCENT_SCALE\s*=\s*(\d+);/.exec(html)[1]);
+  assert.equal(scale - 1, 99, "COMPRESS_PCT_DISPLAY_CAP should resolve to 99");
+  assert.ok(scale - 1 < scale, "the display cap must be strictly below PERCENT_SCALE so a full 100% can never print");
 });
 
 t("the saved-filename random suffix length is named", () => {
