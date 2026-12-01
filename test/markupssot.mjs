@@ -661,6 +661,11 @@ t("parityChunksB64 and parityChunksDense parity chunk generators are defined", (
   // them back at (RS_HDR_BLK / RS_HDR_ROW), not a bare 1 each, so encode and decode can't disagree.
   assert.match(html, /enc14\(blk, RS_HDR_BLK\) \+ enc14\(j, RS_HDR_ROW\)/, "parityChunksDense should encode block/row at RS_HDR_BLK/RS_HDR_ROW widths");
   assert.doesNotMatch(html, /enc14\(blk, 1\) \+ enc14\(j, 1\)/, "parityChunksDense must not hardcode width 1 for the block/row fields");
+  // both encoders number parity indices from total + PARITY_INDEX_OFFSET, not a bare + 1, so the two
+  // codec paths share one numbering rule.
+  assert.match(html, /const PARITY_INDEX_OFFSET\s*=\s*1;/, "PARITY_INDEX_OFFSET should name the first-parity-index offset past total");
+  const parityIdx = html.match(/\$\{total \+ PARITY_INDEX_OFFSET \+ seq\}/g) || [];
+  assert.equal(parityIdx.length, 2, "both parity encoders should index from total + PARITY_INDEX_OFFSET");
 });
 
 t("reassembleParse message parsing helper is defined", () => {
