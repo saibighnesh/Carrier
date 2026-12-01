@@ -565,6 +565,7 @@ let msgLimit = DEFAULT_MSG_LIMIT;  // chars per message for the chosen chat app 
 let recoveryLevel = "off";        // Reed-Solomon redundancy: off | light | strong (see rsParityCount)
 let textCodec = "b64";            // wire text encoding: b64 (universal) | dense (14 bits/char on the wire, opt-in)
 const MSG_LIMITS = { [DEFAULT_MSG_LIMIT]:"WhatsApp", 4096:"Telegram", 4000:"Slack", 2000:"Discord", [SMS_LIMIT]:"SMS" };
+const HEX_RADIX = 16;     // base for rendering bytes as hex (toString(HEX_RADIX))
 const HEX_PER_BYTE = 2;   // two hex digits encode one byte
 const SID_LEN = 6;   // chunkify's session id: 3 random bytes rendered as hex (SID_LEN / HEX_PER_BYTE bytes)
 // exact length of a chunk's "PXT/<sid>/<index>/<total>/" prefix. index ≤ total, so both numbers fit in
@@ -1515,7 +1516,7 @@ async function unpack(text, password){
 
 /* ---------- chunking ---------- */
 async function chunkify(b64, level = recoveryLevel){
-  const sid = Array.from(crypto.getRandomValues(new Uint8Array(SID_LEN/HEX_PER_BYTE)), b => b.toString(16).padStart(HEX_PER_BYTE,'0')).join('');
+  const sid = Array.from(crypto.getRandomValues(new Uint8Array(SID_LEN/HEX_PER_BYTE)), b => b.toString(HEX_RADIX).padStart(HEX_PER_BYTE,'0')).join('');
   const dense = textCodec === "dense";
   // the prefix length grows with the digit-count of index and total, so a chunk sized against a fixed
   // reserve can exceed msgLimit once the part count gets long — and a transport may split or truncate
@@ -3888,7 +3889,7 @@ bindZoom("thumb", ()=>{
 $("#save").addEventListener("click", ()=>{
   if(!recovered) return;
   const ts = localStamp();   // local YYYY-MM-DD-HH-MM-SS, so the saved image sorts by the user's own clock
-  const rand = Math.random().toString(16).slice(2,6);   // avoid overwriting a prior save made within the same second
+  const rand = Math.random().toString(HEX_RADIX).slice(2,6);   // avoid overwriting a prior save made within the same second
   const rimg = $("#rimg");
   const dims = (rimg.naturalWidth && rimg.naturalHeight) ? `-${rimg.naturalWidth}x${rimg.naturalHeight}` : "";   // record the pixel size in the filename
   downloadURL(recovered.url, `carrier-image-${ts}-${rand}${dims}.${recovered.ext}`);   // don't revoke — #rimg still uses this URL

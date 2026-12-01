@@ -365,8 +365,11 @@ t("targetBytes chunk payload formula is defined", () => {
 
 t("SID_LEN constant and chunkPrefixLen helper are defined", () => {
   assert.match(html, /const HEX_PER_BYTE\s*=\s*2;/, "HEX_PER_BYTE should name the two-hex-digits-per-byte ratio");
+  assert.match(html, /const HEX_RADIX\s*=\s*16;/, "HEX_RADIX should name the base-16 render radix");
   assert.match(html, /const SID_LEN\s*=\s*6;/, "SID_LEN should be 6");
   assert.match(html, /new Uint8Array\(SID_LEN\/HEX_PER_BYTE\)/, "sid byte count should derive from SID_LEN / HEX_PER_BYTE");
+  assert.match(html, /b\.toString\(HEX_RADIX\)\.padStart\(HEX_PER_BYTE,'0'\)/, "sid hex rendering should use HEX_RADIX, not a bare 16");
+  assert.doesNotMatch(html, /b\.toString\(16\)/, "sid rendering must not hardcode the hex radix 16");
   assert.match(html, /const WIRE_TAG_LEN\s*=\s*3;/, "WIRE_TAG_LEN should name the 3-char wire tag length");
   assert.match(html, /const CHUNK_SEPARATORS\s*=\s*4;/, "CHUNK_SEPARATORS should name the four slashes");
   assert.match(html, /const CHUNK_NUM_FIELDS\s*=\s*2;/, "CHUNK_NUM_FIELDS should name the index+total numeric fields");
