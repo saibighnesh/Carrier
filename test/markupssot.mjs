@@ -515,7 +515,12 @@ t("GF14_EXP and GF14_LOG Galois field table allocations are defined", () => {
 
 t("enc64 Base64 integer encoder helper is defined", () => {
   assert.match(html, /function enc64\(v,\s*width\)\{/, "enc64 helper should be defined");
-  assert.match(html, /if\(v\s*<\s*0\s*\|\|\s*v\s*>=\s*Math\.pow\(64,\s*width\)\)\s*return null;/, "enc64 should reject out-of-range values");
+  // enc64's radix is B64_ALPHABET_SIZE (the same radix dec64 accumulates in). Range check, per-digit shift
+  // (log2 of the alphabet size) and digit mask (alphabet size - 1) should all read it, not bare 64 / 6 / 63.
+  assert.match(html, /if\(v\s*<\s*0\s*\|\|\s*v\s*>=\s*Math\.pow\(B64_ALPHABET_SIZE,\s*width\)\)\s*return null;/, "enc64's range check should use B64_ALPHABET_SIZE as the radix, not a bare 64");
+  assert.match(html, /s \+= B64A\[\(v >> \(Math\.log2\(B64_ALPHABET_SIZE\)\*i\)\) & \(B64_ALPHABET_SIZE - 1\)\];/, "enc64's shift and mask should derive from B64_ALPHABET_SIZE, not bare 6 / 63");
+  assert.doesNotMatch(html, /Math\.pow\(64,\s*width\)/, "enc64 must not hardcode the radix 64");
+  assert.doesNotMatch(html, /\(v >> \(6\*i\)\) & 63/, "enc64 must not re-inline the bare 6-bit shift and 63 mask");
 });
 
 t("enc14 and dec14 dense integer encoder and decoder helpers are defined", () => {
@@ -805,6 +810,10 @@ t("payloadBytes and formatParts message inspection helpers are defined", () => {
 t("missingList and headerFlags diagnostic helpers are defined", () => {
   assert.match(html, /function missingList\(r\)\{/, "missingList function should be defined");
   assert.match(html, /function headerFlags\(s\)\{/, "headerFlags function should be defined");
+  // the byte count headerFlags sniffs to read MAGIC + flags is exactly HEADER_BYTES — it checks
+  // h.length < HEADER_BYTES right after — so request HEADER_BYTES, not a bare 5 that could drift from it.
+  assert.match(html, /densePrefixBytes\(s, HEADER_BYTES, dv === 2 \? DENSE2_BITS : DENSE_BITS\)/, "headerFlags should sniff HEADER_BYTES bytes, not a bare 5");
+  assert.doesNotMatch(html, /densePrefixBytes\(s, 5,/, "headerFlags must not hardcode the 5-byte header width");
 });
 
 t("maybeAutoReveal and clearReveal recovery state helpers are defined", () => {

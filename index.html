@@ -1611,9 +1611,12 @@ async function parityChunksDense(text, sid, total, per, level, tag){
 // little metadata helper: a non-negative integer as `width` Base64 characters, big-endian. Returns null
 // rather than silently wrapping when the value doesn't fit — a wrapped length would corrupt a recovery.
 function enc64(v, width){
-  if(v < 0 || v >= Math.pow(64, width)) return null;
+  if(v < 0 || v >= Math.pow(B64_ALPHABET_SIZE, width)) return null;
   let s = "";
-  for(let i=width-1;i>=0;i--) s += B64A[(v >> (6*i)) & 63];
+  // big-endian digits in radix B64_ALPHABET_SIZE: the shift width is log2 of the alphabet size and the mask
+  // is the alphabet size minus one, so both come from the one radix constant rather than a bare 6 and 63.
+  // Kept as a bitwise shift (not division) to preserve enc64's documented ToInt32 edge behaviour.
+  for(let i=width-1;i>=0;i--) s += B64A[(v >> (Math.log2(B64_ALPHABET_SIZE)*i)) & (B64_ALPHABET_SIZE - 1)];
   return s;
 }
 // B64V has 128 entries; indexing it with a char code >= 128 yields undefined, and `undefined < 0` is
@@ -3486,10 +3489,10 @@ function headerFlags(s){
     // payload threw inside atob and came back null — and all three callers silently took the wrong branch:
     // no "🔒 Locked" hint, no auto-reveal, and an encrypted message captioned "✓ intact" (the label meant
     // for UNENCRYPTED payloads that passed their CRC). The alphabets are disjoint, so the first character
-    // settles it, exactly as unpack() already decides. The 5 bytes required take 4 characters at v1's 12
-    // bits each, 3 at v2's 14, or 8 for Base64's 6.
+    // settles it, exactly as unpack() already decides. The HEADER_BYTES (MAGIC + flags) required take 4
+    // characters at v1's 12 bits each, 3 at v2's 14, or 8 for Base64's 6.
     const dv = denseVersionOf(s);
-    const h = dv ? densePrefixBytes(s, 5, dv === 2 ? DENSE2_BITS : DENSE_BITS) : b64ToBytes(s.slice(0, 8));
+    const h = dv ? densePrefixBytes(s, HEADER_BYTES, dv === 2 ? DENSE2_BITS : DENSE_BITS) : b64ToBytes(s.slice(0, 8));
     if(!h || h.length < HEADER_BYTES || !MAGIC.every((m,i)=>h[i]===m)) return null;
     return h[MAGIC.length];   // flags byte sits right after MAGIC — the offset pack() writes it at
   }catch{ return null; }
