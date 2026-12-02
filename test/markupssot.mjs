@@ -891,6 +891,10 @@ t("updateProgress reception progress display helper is defined", () => {
 
 t("payloadBytes and formatParts message inspection helpers are defined", () => {
   assert.match(html, /function payloadBytes\(r\)\{/, "payloadBytes function should be defined");
+  // payloadBytes' dense branch strips the one leading header symbol before converting characters to bytes;
+  // that count is DENSE_HDR_CHARS (what the codec itself uses), not a bare 1.
+  assert.match(html, /Math\.max\(0, r\.s\.length - DENSE_HDR_CHARS\)/, "payloadBytes should strip DENSE_HDR_CHARS header chars, not a bare 1");
+  assert.doesNotMatch(html, /Math\.max\(0, r\.s\.length - 1\)/, "payloadBytes must not hardcode the dense header char count");
   // payloadBytes' Base64 branch inverts b64CharCount (chars -> bytes), so it must read the SAME
   // B64_CYCLE_BYTES / B64_CYCLE_CHARS cycle, not a hardcoded 3 / 4 that could drift from the forward map.
   assert.match(html, /Math\.floor\(r\.s\.length \* B64_CYCLE_BYTES \/ B64_CYCLE_CHARS\)/, "payloadBytes should derive Base64 bytes from the named cycle");
