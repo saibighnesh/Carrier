@@ -566,6 +566,10 @@ t("denseVersionOf codec version dispatch helper is defined", () => {
   assert.doesNotMatch(html, /DENSE2_CYCLE_BYTES\)\s*\?\s*2\s*:\s*0;/, "denseVersionOf must not return bare version ints");
   // the unpack dispatch selects the decoder off the same named tags.
   assert.match(html, /c = dv === DENSE_VER_V2 \? dense2ToBytes\(t\) : dv === DENSE_VER_V1 \? denseToBytes\(t\) : b64ToBytes\(t\);/, "unpack should dispatch on the named dense version tags");
+  assert.doesNotMatch(html, /\bdv === [12]\b/, "dense version dispatch must use the named tags, not bare dv === 1 / dv === 2");
+  // headerFlags uses `const h = dv ? densePrefixBytes(...) : b64ToBytes(...)`, treating any dense version as
+  // truthy — correct only because DENSE_VER_NONE is 0 (falsy). Pin that so a renumbering can't break it.
+  assert.equal(Number(/const DENSE_VER_NONE\s*=\s*(\d+),/.exec(html)[1]), 0, "DENSE_VER_NONE must be 0 — the `dv ? ...` dispatch relies on not-dense being falsy");
 });
 
 t("dec64 Base64 integer decoder helper is defined", () => {
