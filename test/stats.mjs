@@ -8,7 +8,7 @@ const slice=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b);if(i<0||j<0)throw 
 const store = new Map();
 const src = [
   "let msgLimit = 60000;",
-  "const RS_BLOCK = 32, RS_HALF = 32;",
+  "const RS_BLOCK = 32, RS_HALF = 32, RS_MIN_PARTS = 2;",
   "const RS_BLOCK_CEILING = { b64: 64, dense: 16384 };",
   "const lsGet = k => store.has(k) ? store.get(k) : null;",
   "const lsSet = (k,v) => store.set(k, String(v));",

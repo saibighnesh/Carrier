@@ -277,6 +277,13 @@ t("dense v2 codec constants are defined", () => {
 t("RS_HALF, RS_BLOCK, and RS_META Reed-Solomon constants are defined", () => {
   assert.match(html, /const RS_HALF\s*=\s*32;/, "RS_HALF should be 32");
   assert.match(html, /const RS_BLOCK\s*=\s*32;/, "RS_BLOCK should be 32");
+  assert.match(html, /const RS_MIN_PARTS\s*=\s*2;/, "RS_MIN_PARTS should name the 2-part minimum for recovery");
+  // the parity generators, the layout planner and the repairers all gate on the same minimum — none should
+  // re-inline a bare `< 2`. Require the named form to appear at every one of those sites.
+  const minUses = html.match(/< RS_MIN_PARTS\b/g) || [];
+  assert.ok(minUses.length >= 7, `expected at least 7 RS_MIN_PARTS gates, found ${minUses.length}`);
+  assert.doesNotMatch(html, /\bn < 2\b/, "RS block-size gates must use RS_MIN_PARTS, not a bare n < 2");
+  assert.doesNotMatch(html, /\btotal < 2\b/, "RS total-size gates must use RS_MIN_PARTS, not a bare total < 2");
   assert.match(html, /const RS_HDR_BLK\s*=\s*1,\s*RS_HDR_ROW\s*=\s*1,\s*RS_HDR_LEN\s*=\s*4;/, "parity-header field widths should be named");
   assert.match(html, /const RS_META\s*=\s*RS_HDR_BLK\s*\+\s*RS_HDR_ROW\s*\+\s*RS_HDR_LEN;/, "RS_META should be the sum of the field widths");
 });
