@@ -559,9 +559,13 @@ t("uncodedParts and isStale helpers are defined", () => {
 });
 
 t("denseVersionOf codec version dispatch helper is defined", () => {
+  assert.match(html, /const DENSE_VER_NONE\s*=\s*0,\s*DENSE_VER_V1\s*=\s*1,\s*DENSE_VER_V2\s*=\s*2;/, "the dense codec version tags should be named");
   assert.match(html, /const denseVersionOf\s*=\s*t\s*=>\s*\{/, "denseVersionOf helper should be defined");
   assert.match(html, /const off\s*=\s*t\.charCodeAt\(0\)\s*-\s*DENSE_BASE;/, "denseVersionOf should calculate offset from DENSE_BASE");
-  assert.match(html, /return\s*\(off\s*>=\s*DENSE_HDR\s*&&\s*off\s*<\s*DENSE_HDR\s*\+\s*DENSE_CYCLE_BYTES\)\s*\?\s*1\s*:\s*\(off\s*>=\s*DENSE2_HDR\s*&&\s*off\s*<\s*DENSE2_HDR\s*\+\s*DENSE2_CYCLE_BYTES\)\s*\?\s*2\s*:\s*0;/, "denseVersionOf should distinguish v1 (0..2), v2 (3..9), and invalid (0)");
+  assert.match(html, /\?\s*DENSE_VER_V1\s*:\s*\(off\s*>=\s*DENSE2_HDR\s*&&\s*off\s*<\s*DENSE2_HDR\s*\+\s*DENSE2_CYCLE_BYTES\)\s*\?\s*DENSE_VER_V2\s*:\s*DENSE_VER_NONE;/, "denseVersionOf should return the named version tags, not bare 1/2/0");
+  assert.doesNotMatch(html, /DENSE2_CYCLE_BYTES\)\s*\?\s*2\s*:\s*0;/, "denseVersionOf must not return bare version ints");
+  // the unpack dispatch selects the decoder off the same named tags.
+  assert.match(html, /c = dv === DENSE_VER_V2 \? dense2ToBytes\(t\) : dv === DENSE_VER_V1 \? denseToBytes\(t\) : b64ToBytes\(t\);/, "unpack should dispatch on the named dense version tags");
 });
 
 t("dec64 Base64 integer decoder helper is defined", () => {
@@ -927,7 +931,7 @@ t("missingList and headerFlags diagnostic helpers are defined", () => {
   assert.match(html, /function headerFlags\(s\)\{/, "headerFlags function should be defined");
   // the byte count headerFlags sniffs to read MAGIC + flags is exactly HEADER_BYTES — it checks
   // h.length < HEADER_BYTES right after — so request HEADER_BYTES, not a bare 5 that could drift from it.
-  assert.match(html, /densePrefixBytes\(s, HEADER_BYTES, dv === 2 \? DENSE2_BITS : DENSE_BITS\)/, "headerFlags should sniff HEADER_BYTES bytes, not a bare 5");
+  assert.match(html, /densePrefixBytes\(s, HEADER_BYTES, dv === DENSE_VER_V2 \? DENSE2_BITS : DENSE_BITS\)/, "headerFlags should sniff HEADER_BYTES bytes and dispatch on the named v2 tag");
   assert.doesNotMatch(html, /densePrefixBytes\(s, 5,/, "headerFlags must not hardcode the 5-byte header width");
   // the Base64 sniff branch takes a fixed number of leading characters; name it rather than leave a bare 8.
   assert.match(html, /const HEADER_SNIFF_B64_CHARS\s*=\s*8;/, "HEADER_SNIFF_B64_CHARS should name the Base64 sniff length");
