@@ -918,6 +918,9 @@ async function yieldToMain(){
 // Carrier build that predates this ignores parity parts completely and just sees the send it understands.
 const RS_HALF  = 32;   // Cauchy bases: parity rows below, data columns above. Caps n and k at 32 each.
 const RS_BLOCK = 32;   // data parts per coding block — loss is bursty, so keep recovery local
+// smallest group Reed-Solomon can protect or repair: with one part there is nothing to rebuild from if it
+// is lost. The parity generators, the layout planner and the repairers all gate on this same minimum.
+const RS_MIN_PARTS = 2;
 // per-parity-part header field widths (Base64 chars): block + row + core-length. RS_META is their sum,
 // so the slice offsets below and this total can't drift apart.
 const RS_HDR_BLK = 1, RS_HDR_ROW = 1, RS_HDR_LEN = 4;
@@ -1320,7 +1323,7 @@ function rsBlockLayout(total, kFor, ceiling = RS_BLOCK_CEILING.b64){
   const out = [];
   for(let start=0; start<total; start+=RS_BLOCK){
     const n = Math.min(RS_BLOCK, total - start);
-    if(n < 2){ out.push({ n, k: 0 }); break; }              // always the trailing block — nothing follows it
+    if(n < RS_MIN_PARTS){ out.push({ n, k: 0 }); break; }              // always the trailing block — nothing follows it
     const coded = (start / RS_BLOCK) < ceiling;
     out.push({ n, k: coded ? Math.max(0, Math.min(RS_HALF, kFor(n))) : 0 });
   }
@@ -1571,7 +1574,7 @@ async function chunkify(b64, level = recoveryLevel){
 // Async because rsEncode is: see its comment for why this yields rather than moving to a Worker.
 async function parityChunksB64(b64, sid, total, per, level, tag){
   const k = rsParityCount(Math.min(total, RS_BLOCK), level, lastPlan);
-  if(!k || total < 2) return [];   // one part can't lose one part and still have anything to rebuild from
+  if(!k || total < RS_MIN_PARTS) return [];   // one part can't lose one part and still have anything to rebuild from
   // Coding runs over the payload with Base64 padding removed: '=' is not one of the 64 field elements.
   // Shard boundaries still line up with chunk boundaries because the stripped core is a PREFIX of b64.
   const core = b64.replace(/=+$/, "");
@@ -1581,7 +1584,7 @@ async function parityChunksB64(b64, sid, total, per, level, tag){
   let seq = 0;
   for(let start=0; start<total; start+=RS_BLOCK){
     const n = Math.min(RS_BLOCK, total - start);
-    if(n < 2) break;   // a trailing single-part block has nothing to protect
+    if(n < RS_MIN_PARTS) break;   // a trailing single-part block has nothing to protect
     // Decide the ceiling BEFORE building shards and encoding. The block index depends only on `start`,
     // so nothing about this test needs the encode to have run — and it used to sit just after it, which
     // meant the first out-of-range block paid for a full 32x32 Cauchy encode (tens of millions of GF(2^6)
@@ -1604,14 +1607,14 @@ async function parityChunksB64(b64, sid, total, per, level, tag){
 // dense text has no Base64-style '=' padding to strip, so there is no padding-boundary bookkeeping at all.
 async function parityChunksDense(text, sid, total, per, level, tag){
   const k = rsParityCount(Math.min(total, RS_BLOCK), level, lastPlan);
-  if(!k || total < 2) return [];
+  if(!k || total < RS_MIN_PARTS) return [];
   const lenChars = enc14(text.length, RS14_HDR_LEN);
   if(lenChars === null) return [];   // beyond what 2 dense characters can address — skip parity, never mis-state it
   const out = [];
   let seq = 0;
   for(let start=0; start<total; start+=RS_BLOCK){
     const n = Math.min(RS_BLOCK, total - start);
-    if(n < 2) break;
+    if(n < RS_MIN_PARTS) break;
     // ceiling first, for the same reason as the Base64 path above: the block index is a function of
     // `start` alone, so encoding a block only to discard it is pure waste
     const blk = start / RS_BLOCK;
@@ -1761,7 +1764,7 @@ function rsRepairB64(map, total, parityRaw){
   for(const [blk, parity] of byBlock){
     const start = blk * RS_BLOCK;
     const n = Math.min(RS_BLOCK, total - start);
-    if(n < 2 || start < 0 || start >= total) continue;
+    if(n < RS_MIN_PARTS || start < 0 || start >= total) continue;
     const present = new Map();
     let holes = 0;
     for(let i=0;i<n;i++){
@@ -1820,7 +1823,7 @@ function rsRepairDense(map, total, parityRaw){
   for(const [blk, parity] of byBlock){
     const start = blk * RS_BLOCK;
     const n = Math.min(RS_BLOCK, total - start);
-    if(n < 2 || start < 0 || start >= total) continue;
+    if(n < RS_MIN_PARTS || start < 0 || start >= total) continue;
     const present = new Map();
     let holes = 0;
     for(let i=0;i<n;i++){
