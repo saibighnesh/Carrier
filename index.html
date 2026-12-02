@@ -3481,7 +3481,7 @@ function updateProgress(){
 // ceil(BITS_PER_BYTE*n/12), so this inverts precisely what it produced.
 function payloadBytes(r){
   return r.dense
-    ? Math.floor(Math.max(0, r.s.length - 1) * (r.denseBits || DENSE_BITS) / BITS_PER_BYTE)
+    ? Math.floor(Math.max(0, r.s.length - DENSE_HDR_CHARS) * (r.denseBits || DENSE_BITS) / BITS_PER_BYTE)
     : Math.floor(r.s.length * B64_CYCLE_BYTES / B64_CYCLE_CHARS);
 }
 // peek the header flags byte without decrypting: null = not a valid Carrier header, else the flags byte
