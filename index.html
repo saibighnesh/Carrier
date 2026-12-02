@@ -849,11 +849,13 @@ function dense2ToBytes(text){
   if(o !== n) throw new Error("This message is truncated — some characters are missing.");
   return out;
 }
+// dense codec version tags returned by denseVersionOf: v1 (PXC, 12-bit), v2 (PXD, 14-bit), or none (Base64).
+const DENSE_VER_NONE = 0, DENSE_VER_V1 = 1, DENSE_VER_V2 = 2;
 // first-character version dispatch — the offsets are disjoint by construction, so this is exact
 const denseVersionOf = t => {
-  if(!t.length) return 0;
+  if(!t.length) return DENSE_VER_NONE;
   const off = t.charCodeAt(0) - DENSE_BASE;
-  return (off >= DENSE_HDR && off < DENSE_HDR + DENSE_CYCLE_BYTES) ? 1 : (off >= DENSE2_HDR && off < DENSE2_HDR + DENSE2_CYCLE_BYTES) ? 2 : 0;
+  return (off >= DENSE_HDR && off < DENSE_HDR + DENSE_CYCLE_BYTES) ? DENSE_VER_V1 : (off >= DENSE2_HDR && off < DENSE2_HDR + DENSE2_CYCLE_BYTES) ? DENSE_VER_V2 : DENSE_VER_NONE;
 };
 const dense2CharCount = byteLen => DENSE_HDR_CHARS + Math.ceil(byteLen * BITS_PER_BYTE / DENSE2_BITS);
 // how many characters `bytes` will occupy in each encoding — used to price the choice for the user
@@ -1493,7 +1495,7 @@ async function unpack(text, password){
   // the first character states the version — v1 headers sit at offsets 0..2, v2 at 3..9, by construction
   const dv = denseVersionOf(t);
   let c;
-  try { c = dv === 2 ? dense2ToBytes(t) : dv === 1 ? denseToBytes(t) : b64ToBytes(t); }
+  try { c = dv === DENSE_VER_V2 ? dense2ToBytes(t) : dv === DENSE_VER_V1 ? denseToBytes(t) : b64ToBytes(t); }
   catch(e) { throw new Error(dv ? (e instanceof Error ? e.message : String(e)) : "That text isn't valid — a chunk may be missing or mistyped."); }
   for(let i=0;i<MAGIC.length;i++) if(c[i]!==MAGIC[i]) throw new Error("This doesn't look like a Carrier message.");
   const flags = c[MAGIC.length], body = c.subarray(HEADER_BYTES);
@@ -3516,7 +3518,7 @@ function headerFlags(s){
     // settles it, exactly as unpack() already decides. The HEADER_BYTES (MAGIC + flags) required take 4
     // characters at v1's 12 bits each, 3 at v2's 14, or 8 for Base64's 6.
     const dv = denseVersionOf(s);
-    const h = dv ? densePrefixBytes(s, HEADER_BYTES, dv === 2 ? DENSE2_BITS : DENSE_BITS) : b64ToBytes(s.slice(0, HEADER_SNIFF_B64_CHARS));
+    const h = dv ? densePrefixBytes(s, HEADER_BYTES, dv === DENSE_VER_V2 ? DENSE2_BITS : DENSE_BITS) : b64ToBytes(s.slice(0, HEADER_SNIFF_B64_CHARS));
     if(!h || h.length < HEADER_BYTES || !MAGIC.every((m,i)=>h[i]===m)) return null;
     return h[MAGIC.length];   // flags byte sits right after MAGIC — the offset pack() writes it at
   }catch{ return null; }
