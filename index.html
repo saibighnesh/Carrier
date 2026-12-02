@@ -649,7 +649,7 @@ const COMPRESS_PCT_DISPLAY_CAP = PERCENT_SCALE - 1;
 const PCT_FINE_THRESHOLD = 0.999;
 // decimal places for a percentage readout: coarse (one) is the default, fine (two) for near-certain
 // survival odds past PCT_FINE_THRESHOLD so 99.9% and 99.99% don't both collapse to the same printed value.
-const PCT_DECIMALS_COARSE = 1, PCT_DECIMALS_FINE = 2;
+const PCT_DECIMALS_WHOLE = 0, PCT_DECIMALS_COARSE = 1, PCT_DECIMALS_FINE = 2;
 const BYTES_PER_KB = 1024, BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
 const KB_WHOLE_FROM = 100;   // in KB: at/above 100 KB, drop the decimal — three digits of KB don't need a tenth
 const fmtKB = b => b < BYTES_PER_KB ? b + " B" : b < BYTES_PER_MB ? (b/BYTES_PER_KB).toFixed(b < KB_WHOLE_FROM*BYTES_PER_KB ? 1 : 0) + " KB" : (b/BYTES_PER_MB).toFixed(1) + " MB";
@@ -2292,7 +2292,7 @@ async function refresh(){
   // not the raw limit, so at small app limits the % doesn't read "under" while already spilling to 2 parts
   const ratio = Math.min(1, b64.length / Math.max(1, msgLimit - chunkPrefixLen(lastChunks.length)));
   const meter = $("#meter"), fill = $("#meterFill");
-  const pct = (ratio*PERCENT_SCALE).toFixed(0);
+  const pct = (ratio*PERCENT_SCALE).toFixed(PCT_DECIMALS_WHOLE);
   fill.style.width = pct + "%";
   $("#meterTrack").setAttribute("aria-valuenow", pct);
   // when the payload spills past one message the fill pins at 100%, which alone tells a screen-reader
@@ -2431,7 +2431,7 @@ function showLossHistory(){
   const post = lossPosterior();
   const el = $("#lossNote"), txt = $("#lossText");
   if(!post.seen){ el.classList.add("hidden"); txt.textContent = ""; return; }
-  const rate = (post.a / (post.a + post.b) * PERCENT_SCALE).toFixed(1);
+  const rate = (post.a / (post.a + post.b) * PERCENT_SCALE).toFixed(PCT_DECIMALS_COARSE);
   txt.textContent = `${activeAppName("This app")}: ${post.lost} of ${post.seen} parts lost so far, so recovery plans for about ${rate}%.`;
   el.classList.remove("hidden");
 }

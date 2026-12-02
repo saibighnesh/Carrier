@@ -455,7 +455,11 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
 
 t("the fine-decimal probability threshold is named", () => {
   assert.match(html, /const PCT_FINE_THRESHOLD\s*=\s*0\.999;/, "PCT_FINE_THRESHOLD should name the 99.9% second-decimal cutoff");
-  assert.match(html, /const PCT_DECIMALS_COARSE\s*=\s*1,\s*PCT_DECIMALS_FINE\s*=\s*2;/, "percent decimal places should be named");
+  assert.match(html, /const PCT_DECIMALS_WHOLE\s*=\s*0,\s*PCT_DECIMALS_COARSE\s*=\s*1,\s*PCT_DECIMALS_FINE\s*=\s*2;/, "percent decimal places (whole/coarse/fine) should be named");
+  assert.match(html, /\(ratio\*PERCENT_SCALE\)\.toFixed\(PCT_DECIMALS_WHOLE\)/, "the compression-ratio percent should round to PCT_DECIMALS_WHOLE");
+  assert.match(html, /\* PERCENT_SCALE\)\.toFixed\(PCT_DECIMALS_COARSE\)/, "the loss-rate percent should round to PCT_DECIMALS_COARSE");
+  assert.doesNotMatch(html, /\(ratio\*PERCENT_SCALE\)\.toFixed\(0\)/, "compression percent must not hardcode 0 decimals");
+  assert.doesNotMatch(html, /post\.b\) \* PERCENT_SCALE\)\.toFixed\(1\)/, "loss-rate percent must not hardcode 1 decimal");
   assert.match(html, /\(n \* PERCENT_SCALE\)\.toFixed\(n > PCT_FINE_THRESHOLD \? PCT_DECIMALS_FINE : PCT_DECIMALS_COARSE\)/, "the parity-plan percent should switch between the named decimal places at PCT_FINE_THRESHOLD");
   assert.doesNotMatch(html, /n > PCT_FINE_THRESHOLD \? 2 : 1/, "the decimal switch must use the named decimal-place constants, not bare 2 / 1");
   assert.doesNotMatch(html, /n > 0\.999 \? 2 : 1/, "the decimal switch must not hardcode 0.999");
