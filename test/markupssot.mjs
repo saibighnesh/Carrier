@@ -455,7 +455,9 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
 
 t("the fine-decimal probability threshold is named", () => {
   assert.match(html, /const PCT_FINE_THRESHOLD\s*=\s*0\.999;/, "PCT_FINE_THRESHOLD should name the 99.9% second-decimal cutoff");
-  assert.match(html, /\(n \* PERCENT_SCALE\)\.toFixed\(n > PCT_FINE_THRESHOLD \? 2 : 1\)/, "the parity-plan percent should switch decimals at PCT_FINE_THRESHOLD");
+  assert.match(html, /const PCT_DECIMALS_COARSE\s*=\s*1,\s*PCT_DECIMALS_FINE\s*=\s*2;/, "percent decimal places should be named");
+  assert.match(html, /\(n \* PERCENT_SCALE\)\.toFixed\(n > PCT_FINE_THRESHOLD \? PCT_DECIMALS_FINE : PCT_DECIMALS_COARSE\)/, "the parity-plan percent should switch between the named decimal places at PCT_FINE_THRESHOLD");
+  assert.doesNotMatch(html, /n > PCT_FINE_THRESHOLD \? 2 : 1/, "the decimal switch must use the named decimal-place constants, not bare 2 / 1");
   assert.doesNotMatch(html, /n > 0\.999 \? 2 : 1/, "the decimal switch must not hardcode 0.999");
   // it is a probability cutoff: if it were >= 1 the `n > PCT_FINE_THRESHOLD` test could never fire for a
   // probability (n <= 1) and the second decimal would be silently dead. Pin it to the open interval (0,1).

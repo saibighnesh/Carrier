@@ -647,6 +647,9 @@ const COMPRESS_PCT_DISPLAY_CAP = PERCENT_SCALE - 1;
 // a survival probability at or above this (99.9%) is shown with a second decimal, so 99.9% and 99.99%
 // don't both round to a flat "100%" in the recovery note; below it one decimal is enough.
 const PCT_FINE_THRESHOLD = 0.999;
+// decimal places for a percentage readout: coarse (one) is the default, fine (two) for near-certain
+// survival odds past PCT_FINE_THRESHOLD so 99.9% and 99.99% don't both collapse to the same printed value.
+const PCT_DECIMALS_COARSE = 1, PCT_DECIMALS_FINE = 2;
 const BYTES_PER_KB = 1024, BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
 const KB_WHOLE_FROM = 100;   // in KB: at/above 100 KB, drop the decimal — three digits of KB don't need a tenth
 const fmtKB = b => b < BYTES_PER_KB ? b + " B" : b < BYTES_PER_MB ? (b/BYTES_PER_KB).toFixed(b < KB_WHOLE_FROM*BYTES_PER_KB ? 1 : 0) + " KB" : (b/BYTES_PER_MB).toFixed(1) + " MB";
@@ -2383,7 +2386,7 @@ function showPlan(){
   // the addressable-block ceiling differs by codec — see RS_BLOCK_CEILING
   const ceiling = textCodec === "dense" ? RS_BLOCK_CEILING.dense : RS_BLOCK_CEILING.b64;
   const post = lossPosterior();
-  const pct = n => (n * PERCENT_SCALE).toFixed(n > PCT_FINE_THRESHOLD ? 2 : 1);
+  const pct = n => (n * PERCENT_SCALE).toFixed(n > PCT_FINE_THRESHOLD ? PCT_DECIMALS_FINE : PCT_DECIMALS_COARSE);
   // Quote the rate the planner is ACTUALLY using — the posterior mean — not the raw observed fraction.
   // Those differ, and by a lot early on: 4 losses in 26 parts is 15.4% raw but 6.6% posterior, because the
   // prior still carries weight. Stating the raw figure while computing from the posterior would let the
