@@ -940,6 +940,7 @@ const RS_META  = RS_HDR_BLK + RS_HDR_ROW + RS_HDR_LEN;   // 6
 // >= 1; naming it keeps the two encoders (Base64 and Compact) emitting the same numbering.
 const PARITY_INDEX_OFFSET = 1;
 const B64A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const B64_PAD = "=";   // Base64 padding character — not one of the 64 alphabet symbols; stripped for RS, restored on repair
 const B64_ALPHABET_SIZE = B64A.length;     // 64 symbols (= 2^B64_BITS) — the radix dec64 accumulates in
 const ASCII_CODE_COUNT = 128;              // B64V has one slot per 7-bit code; dec64 guards to this before indexing
 const B64V = (()=>{ const v = new Int8Array(ASCII_CODE_COUNT).fill(-1); for(let i=0;i<B64_ALPHABET_SIZE;i++) v[B64A.charCodeAt(i)] = i; return v; })();
@@ -1805,7 +1806,7 @@ function rsRepairB64(map, total, parityRaw){
       // straddle a boundary — one on the second-to-last part, one on the last. Treating it as last-part-
       // only produced a payload one character too long, which decoded to a corrupt image.
       const padHere = Math.max(0, Math.min(startCh + per, paddedLen) - Math.max(startCh, coreLen));
-      text += "=".repeat(padHere);
+      text += B64_PAD.repeat(padHere);
       map.set(idx, text);
       repaired++;
     }
