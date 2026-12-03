@@ -447,6 +447,10 @@ t("fmtKB byte formatting helper is defined", () => {
   assert.match(html, /\.toFixed\(b\s*<\s*KB_WHOLE_FROM\s*\*\s*BYTES_PER_KB\s*\?\s*KB_DECIMALS_TENTH\s*:\s*KB_DECIMALS_WHOLE\)/, "fmtKB should switch between the named decimal places at KB_WHOLE_FROM");
   assert.match(html, /\(b\/BYTES_PER_MB\)\.toFixed\(KB_DECIMALS_TENTH\)/, "fmtKB's MB branch should use KB_DECIMALS_TENTH");
   assert.doesNotMatch(html, /\?\s*1\s*:\s*0\)\s*\+\s*" KB"/, "fmtKB must not hardcode the KB decimal places");
+  assert.doesNotMatch(html, /\.toFixed\(1\)\s*\+\s*" MB"/, "fmtKB's MB branch must not hardcode its decimal places either");
+  const tenth = Number(/const KB_DECIMALS_TENTH\s*=\s*(\d+),/.exec(html)[1]);
+  const whole = Number(/KB_DECIMALS_WHOLE\s*=\s*(\d+);/.exec(html)[1]);
+  assert.ok(tenth === 1 && whole === 0, "KB size decimals should resolve to 1 (tenth) and 0 (whole)");
 });
 
 t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
