@@ -303,6 +303,10 @@ t("B64A Base64 alphabet string is defined", () => {
   const b64Alpha = /const B64A\s*=\s*"([^"]+)";/.exec(html)[1];
   const b64Pad = /const B64_PAD\s*=\s*"([^"]+)";/.exec(html)[1];
   assert.ok(!b64Alpha.includes(b64Pad), "B64_PAD must be outside the Base64 alphabet, or a parity symbol could be read as padding");
+  // strip and restore are a pair: the core is stripped with /=+$/ and padding is restored with B64_PAD.
+  // The regex can't reference the constant, so pin that the character it strips is exactly B64_PAD.
+  assert.match(html, /\.replace\(\/=\+\$\/, ""\)/, "the core should strip trailing padding with the =+ regex");
+  assert.equal(b64Pad, "=", "B64_PAD must match the character the strip regex (/=+$/) removes");
 });
 
 t("GF14_POLY field generator polynomial is defined", () => {
