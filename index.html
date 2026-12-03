@@ -1244,10 +1244,10 @@ function binomTail(m, k, p){
 // Beta(a+L, b+N-L). The prior is deliberately informative — 2% loss carrying the weight of 50 parts — so
 // a first send with no history plans against something sane instead of the 50% a uniform prior implies.
 const LOSS_PRIOR_A = 1, LOSS_PRIOR_B = 49;
-// loss-history aging: once the observation count passes LOSS_HISTORY_CAP, halve both counts so a transport
-// that used to be bad but is now fine can be believed again, instead of an un-aged counter holding a
-// grudge forever.
-const LOSS_HISTORY_CAP = 4000;
+// loss-history aging: once the observation count passes LOSS_HISTORY_CAP, divide both counts by
+// LOSS_HISTORY_AGE_DIVISOR so a transport that used to be bad but is now fine can be believed again,
+// instead of an un-aged counter holding a grudge forever.
+const LOSS_HISTORY_CAP = 4000, LOSS_HISTORY_AGE_DIVISOR = 2;
 // The loss rate is a property of the TRANSPORT, and the app already knows which one is selected. A
 // 60k-character WhatsApp message either arrives or doesn't; 160-character SMS parts drop individually and
 // often. Blending them gives an estimate wrong for both — SMS evidence over-provisions WhatsApp, and the
@@ -1310,7 +1310,7 @@ function recordLoss(lost, seen){
   migrateLoss();
   const p = lossPosterior();
   let L = p.lost + lost, N = p.seen + seen;
-  while(N > LOSS_HISTORY_CAP){ L = Math.round(L / 2); N = Math.round(N / 2); }
+  while(N > LOSS_HISTORY_CAP){ L = Math.round(L / LOSS_HISTORY_AGE_DIVISOR); N = Math.round(N / LOSS_HISTORY_AGE_DIVISOR); }
   lsSet(lossKey(), `${L},${N}`);
 }
 
