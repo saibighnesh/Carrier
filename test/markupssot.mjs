@@ -795,6 +795,10 @@ t("rsRepair error correction helper is defined", () => {
 t("rsRepairB64 and rsRepairDense error correction wrappers are defined", () => {
   assert.match(html, /function rsRepairB64\(map,\s*total,\s*parityRaw\)\{/, "rsRepairB64 function should be defined");
   assert.match(html, /function rsRepairDense\(map,\s*total,\s*parityRaw\)\{/, "rsRepairDense function should be defined");
+  // rsRepairB64 rounds the core length up to a whole Base64 group to find the padded length; that group
+  // size is B64_CYCLE_CHARS, not a bare 4.
+  assert.match(html, /const paddedLen = coreLen \+ \(\(B64_CYCLE_CHARS - coreLen % B64_CYCLE_CHARS\) % B64_CYCLE_CHARS\);/, "paddedLen should round up to a B64_CYCLE_CHARS group, not a bare 4");
+  assert.doesNotMatch(html, /coreLen \+ \(\(4 - coreLen % 4\) % 4\)/, "paddedLen must not hardcode the Base64 group size 4");
 });
 
 t("loadImage and detectAlpha image processing helpers are defined", () => {
