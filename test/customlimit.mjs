@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 const HTML = fileURLToPath(new URL("../index.html", import.meta.url));
 const html = readFileSync(HTML, "utf8");
 const src = [
+  "const DECIMAL_RADIX = 10;",   // parseCustomLimit parses with DECIMAL_RADIX, declared above this slice
   html.slice(html.indexOf("const CUSTOM_LIMIT_MIN"), html.indexOf('$("#chatLimit").addEventListener')),
   "globalThis.__CL = { parseCustomLimit, CUSTOM_LIMIT_MIN, CUSTOM_LIMIT_MAX };",
 ].join("\n");
