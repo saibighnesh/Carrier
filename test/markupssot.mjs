@@ -821,6 +821,13 @@ t("parityChunksB64 and parityChunksDense parity chunk generators are defined", (
 
 t("reassembleParse message parsing helper is defined", () => {
   assert.match(html, /function reassembleParse\(text\)\{/, "reassembleParse function should be defined");
+  // the chunk regex's capture-group positions are named, not bare array indices.
+  assert.match(html, /const RE_TAG = 1, RE_SID = 2, RE_INDEX = 3, RE_TOTAL = 4, RE_DATA = 5;/, "the chunk regex capture-group positions should be named");
+  assert.match(html, /parseInt\(group\[0\]\[RE_TOTAL\], DECIMAL_RADIX\)/, "the total should be read at the named RE_TOTAL group");
+  assert.match(html, /bySid\.get\(p\[RE_SID\]\)/, "sessions should be grouped by the named RE_SID group");
+  assert.match(html, /map\.set\(i, p\[RE_DATA\]\)/, "chunk data should be read at the named RE_DATA group");
+  assert.doesNotMatch(html, /bySid\.get\(p\[2\]\)/, "the sid group must not be a bare index 2");
+  assert.doesNotMatch(html, /parseInt\(group\[0\]\[4\],/, "the total group must not be a bare index 4");
 });
 
 t("rsRepair error correction helper is defined", () => {
