@@ -711,6 +711,18 @@ t("chunkify and reassemble chunk pipeline functions are defined", () => {
 t("recordLoss and migrateLoss storage helpers are defined", () => {
   assert.match(html, /function recordLoss\(lost,\s*seen\)\{/, "recordLoss function should be defined");
   assert.match(html, /function migrateLoss\(\)\{/, "migrateLoss function should be defined");
+  // the observation count at which loss history is aged down is named, not a bare 4000.
+  assert.match(html, /const LOSS_HISTORY_CAP\s*=\s*4000,\s*LOSS_HISTORY_AGE_DIVISOR\s*=\s*2;/, "LOSS_HISTORY_CAP and LOSS_HISTORY_AGE_DIVISOR should be named");
+  assert.match(html, /while\(N > LOSS_HISTORY_CAP\)\{/, "recordLoss should age against LOSS_HISTORY_CAP, not a bare 4000");
+  assert.doesNotMatch(html, /while\(N > 4000\)/, "recordLoss must not hardcode the 4000 aging threshold");
+  assert.match(html, /L = Math\.round\(L \/ LOSS_HISTORY_AGE_DIVISOR\); N = Math\.round\(N \/ LOSS_HISTORY_AGE_DIVISOR\);/, "recordLoss should divide by LOSS_HISTORY_AGE_DIVISOR, not a bare 2");
+  // the aging `while(N > CAP){ N = round(N / DIVISOR) }` only terminates if the divisor actually shrinks N:
+  // a divisor of 1 (or less) would loop forever. And the cap must be at least the divisor, or N can never
+  // land at or below it. Pin both invariants so a bad edit can't hang the write path.
+  const cap = Number(/const LOSS_HISTORY_CAP\s*=\s*(\d+),/.exec(html)[1]);
+  const div = Number(/LOSS_HISTORY_AGE_DIVISOR\s*=\s*(\d+);/.exec(html)[1]);
+  assert.ok(div >= 2, "LOSS_HISTORY_AGE_DIVISOR must be >= 2 or the aging loop never terminates");
+  assert.ok(cap >= div && cap > 0, "LOSS_HISTORY_CAP must be positive and >= the divisor so aging can bring N below it");
 });
 
 t("rsBlockLayout block layout calculation helper is defined", () => {
