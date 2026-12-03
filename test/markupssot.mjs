@@ -394,6 +394,15 @@ t("targetBytes chunk payload formula is defined", () => {
 t("SID_LEN constant and chunkPrefixLen helper are defined", () => {
   assert.match(html, /const HEX_PER_BYTE\s*=\s*2;/, "HEX_PER_BYTE should name the two-hex-digits-per-byte ratio");
   assert.match(html, /const HEX_RADIX\s*=\s*16;/, "HEX_RADIX should name the base-16 render radix");
+  assert.match(html, /const DECIMAL_RADIX\s*=\s*10;/, "DECIMAL_RADIX should name the base-10 parse radix");
+  // every parseInt that reads a decimal wire/UI field should pass DECIMAL_RADIX, never a bare 10.
+  assert.doesNotMatch(html, /parseInt\([^,)]+,\s*10\)/, "parseInt calls should use DECIMAL_RADIX, not a bare 10");
+  const decUses = html.match(/parseInt\([^,)]+,\s*DECIMAL_RADIX\)/g) || [];
+  assert.ok(decUses.length >= 6, `expected at least 6 DECIMAL_RADIX parses, found ${decUses.length}`);
+  assert.equal(Number(/const DECIMAL_RADIX\s*=\s*(\d+);/.exec(html)[1]), 10, "DECIMAL_RADIX should resolve to 10");
+  // radix-less parseInt is a footgun (leading-0 / 0x surprises); every parseInt in the app must pass an
+  // explicit radix. Assert none is called with a single argument.
+  assert.doesNotMatch(html, /parseInt\([^,)]+\)/, "parseInt must always pass an explicit radix, never a single argument");
   assert.match(html, /const SID_LEN\s*=\s*6;/, "SID_LEN should be 6");
   assert.match(html, /new Uint8Array\(SID_LEN\/HEX_PER_BYTE\)/, "sid byte count should derive from SID_LEN / HEX_PER_BYTE");
   assert.match(html, /b\.toString\(HEX_RADIX\)\.padStart\(HEX_PER_BYTE,'0'\)/, "sid hex rendering should use HEX_RADIX, not a bare 16");

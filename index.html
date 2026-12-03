@@ -566,6 +566,7 @@ let recoveryLevel = "off";        // Reed-Solomon redundancy: off | light | stro
 let textCodec = "b64";            // wire text encoding: b64 (universal) | dense (14 bits/char on the wire, opt-in)
 const MSG_LIMITS = { [DEFAULT_MSG_LIMIT]:"WhatsApp", 4096:"Telegram", 4000:"Slack", 2000:"Discord", [SMS_LIMIT]:"SMS" };
 const HEX_RADIX = 16;     // base for rendering bytes as hex (toString(HEX_RADIX))
+const DECIMAL_RADIX = 10; // base for parsing the decimal index/total/limit fields off the wire and the UI
 const HEX_PER_BYTE = 2;   // two hex digits encode one byte
 const SID_LEN = 6;   // chunkify's session id: 3 random bytes rendered as hex (SID_LEN / HEX_PER_BYTE bytes)
 // exact length of a chunk's "PXT/<sid>/<index>/<total>/" prefix. index ≤ total, so both numbers fit in
@@ -1688,9 +1689,9 @@ function reassembleParse(text){
   // freshly pasted complete one. Ties keep first-seen order (strict >), matching the old behavior.
   let sid = sessions[0], bestScore = -1;
   for(const [s, g] of bySid){
-    const t = parseInt(g[0][4], 10);
+    const t = parseInt(g[0][4], DECIMAL_RADIX);
     if(!t) continue;
-    const present = new Set(g.map(p => parseInt(p[3], 10)).filter(i => i >= 1 && i <= t)).size;
+    const present = new Set(g.map(p => parseInt(p[3], DECIMAL_RADIX)).filter(i => i >= 1 && i <= t)).size;
     const score = (present >= t ? 1e9 : 0) + present;   // a complete session outranks any incomplete one
     if(score > bestScore){ bestScore = score; sid = s; }
   }
@@ -1699,14 +1700,14 @@ function reassembleParse(text){
   // rather than an inference, and every size figure downstream depends on getting it right
   const denseBits = group[0][1] === "PXD" ? DENSE2_BITS : group[0][1] === "PXC" ? DENSE_BITS : 0;
   const isDense = denseBits > 0;
-  const total = parseInt(group[0][4],10);
+  const total = parseInt(group[0][4], DECIMAL_RADIX);
   if(!total) return null;
   const map = new Map();
   // only keep chunks whose index is within [1,total] — a stray 0 or beyond-total index must not
   // inflate the "have" count or produce a "Got N of N, still need part N" contradiction
   const parityRaw = [];
   for(const p of group){
-    const i = parseInt(p[3],10);
+    const i = parseInt(p[3], DECIMAL_RADIX);
     if(i >= 1 && i <= total) map.set(i, p[5]);
     else if(i > total) parityRaw.push(p[5]);   // parity part — ignored entirely by pre-recovery builds
   }
@@ -2727,7 +2728,7 @@ function setQuality(q){
   // non-numeric value (corrupt/tampered/cross-version) would otherwise show in the %readout and
   // aria-valuetext while the range input silently clamps to a different number — a desync.
   if(q !== null){
-    const n = parseInt(q, 10);
+    const n = parseInt(q, DECIMAL_RADIX);
     if(Number.isInteger(n) && n >= +qEl.min && n <= +qEl.max) q = String(n);
     else { lsRemove(LS_QUALITY); q = null; }
   }
@@ -2782,7 +2783,7 @@ const customLimitErrorText = () => `Enter a whole number between ${CUSTOM_LIMIT_
 function parseCustomLimit(raw){
   raw = raw.trim();
   if(raw === "") return {empty:true};
-  const n = parseInt(raw, 10);
+  const n = parseInt(raw, DECIMAL_RADIX);
   if(!Number.isInteger(n) || String(n) !== raw || n < CUSTOM_LIMIT_MIN || n > CUSTOM_LIMIT_MAX){
     return {empty:false, ok:false, error:customLimitErrorText()};
   }
