@@ -478,6 +478,14 @@ t("the fine-decimal probability threshold is named", () => {
   assert.ok(thr > 0 && thr < 1, "PCT_FINE_THRESHOLD must be a probability strictly between 0 and 1");
 });
 
+t("the meter near-full amber ratio is named", () => {
+  assert.match(html, /const METER_NEAR_RATIO\s*=\s*0\.9;/, "METER_NEAR_RATIO should name the amber fill ratio");
+  assert.match(html, /ratio > METER_NEAR_RATIO\)/, "the meter near class should toggle on METER_NEAR_RATIO, not a bare 0.9");
+  assert.doesNotMatch(html, /ratio > 0\.9\)/, "the meter amber threshold must not hardcode 0.9");
+  const r = Number(/const METER_NEAR_RATIO\s*=\s*([\d.]+);/.exec(html)[1]);
+  assert.ok(r > 0 && r < 1, "METER_NEAR_RATIO must be a fill fraction strictly between 0 and 1");
+});
+
 t("the compression percent display cap is named and derived from PERCENT_SCALE", () => {
   assert.match(html, /const COMPRESS_PCT_DISPLAY_CAP\s*=\s*PERCENT_SCALE\s*-\s*1;/, "COMPRESS_PCT_DISPLAY_CAP should be one below full percent, derived from PERCENT_SCALE");
   assert.match(html, /Math\.min\(COMPRESS_PCT_DISPLAY_CAP, Math\.round\(img\.length \/ origBytes \* PERCENT_SCALE\)\)/, "the % of original stat should clamp with COMPRESS_PCT_DISPLAY_CAP");

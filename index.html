@@ -651,6 +651,9 @@ const PCT_FINE_THRESHOLD = 0.999;
 // decimal places for a percentage readout: coarse (one) is the default, fine (two) for near-certain
 // survival odds past PCT_FINE_THRESHOLD so 99.9% and 99.99% don't both collapse to the same printed value.
 const PCT_DECIMALS_WHOLE = 0, PCT_DECIMALS_COARSE = 1, PCT_DECIMALS_FINE = 2;
+// fill fraction at which a single-message meter turns amber — a heads-up that the payload is close to
+// splitting into a second part before it actually does.
+const METER_NEAR_RATIO = 0.9;
 const BYTES_PER_KB = 1024, BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
 const KB_WHOLE_FROM = 100;   // in KB: at/above 100 KB, drop the decimal — three digits of KB don't need a tenth
 const fmtKB = b => b < BYTES_PER_KB ? b + " B" : b < BYTES_PER_MB ? (b/BYTES_PER_KB).toFixed(b < KB_WHOLE_FROM*BYTES_PER_KB ? 1 : 0) + " KB" : (b/BYTES_PER_MB).toFixed(1) + " MB";
@@ -2305,7 +2308,7 @@ async function refresh(){
   $("#meterTrack").setAttribute("aria-valuetext",
     lastChunks.length > 1 ? `Over the single-message limit — ${lastChunks.length} parts` : `${pct}% of single-message limit`);
   meter.classList.toggle("over", lastChunks.length > 1);
-  meter.classList.toggle("near", lastChunks.length === 1 && ratio > 0.9);   // amber warning as a single message fills up, before it splits
+  meter.classList.toggle("near", lastChunks.length === 1 && ratio > METER_NEAR_RATIO);   // amber warning as a single message fills up, before it splits
   const note = $("#fitNote");
   const app = activeAppName("this app");
   $("#meterTrack").title = `How full one ${app} message is — over 100% splits into multiple parts`;   // name the app the limit is for
