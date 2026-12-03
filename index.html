@@ -656,7 +656,8 @@ const PCT_DECIMALS_WHOLE = 0, PCT_DECIMALS_COARSE = 1, PCT_DECIMALS_FINE = 2;
 const METER_NEAR_RATIO = 0.9;
 const BYTES_PER_KB = 1024, BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
 const KB_WHOLE_FROM = 100;   // in KB: at/above 100 KB, drop the decimal — three digits of KB don't need a tenth
-const fmtKB = b => b < BYTES_PER_KB ? b + " B" : b < BYTES_PER_MB ? (b/BYTES_PER_KB).toFixed(b < KB_WHOLE_FROM*BYTES_PER_KB ? 1 : 0) + " KB" : (b/BYTES_PER_MB).toFixed(1) + " MB";
+const KB_DECIMALS_TENTH = 1, KB_DECIMALS_WHOLE = 0;   // size readout decimals: one tenth below KB_WHOLE_FROM (and for MB), whole above
+const fmtKB = b => b < BYTES_PER_KB ? b + " B" : b < BYTES_PER_MB ? (b/BYTES_PER_KB).toFixed(b < KB_WHOLE_FROM*BYTES_PER_KB ? KB_DECIMALS_TENTH : KB_DECIMALS_WHOLE) + " KB" : (b/BYTES_PER_MB).toFixed(KB_DECIMALS_TENTH) + " MB";
 // stamp saved files with the LOCAL calendar date/time, never toISOString(). ISO renders the moment in
 // UTC, so a user behind UTC saving in the evening got tomorrow's date in both the .txt header ("saved
 // 2026-08-10" on the 9th) and the filename — and a user ahead of UTC saving after midnight got
