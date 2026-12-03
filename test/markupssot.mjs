@@ -484,6 +484,11 @@ t("the meter near-full amber ratio is named", () => {
   assert.doesNotMatch(html, /ratio > 0\.9\)/, "the meter amber threshold must not hardcode 0.9");
   const r = Number(/const METER_NEAR_RATIO\s*=\s*([\d.]+);/.exec(html)[1]);
   assert.ok(r > 0 && r < 1, "METER_NEAR_RATIO must be a fill fraction strictly between 0 and 1");
+  // the meter progressbar's aria-valuemax is a full message = PERCENT_SCALE percent. The static attribute
+  // and the startup mirror must both track PERCENT_SCALE, not a hand-kept 100.
+  const scale = Number(/const PERCENT_SCALE\s*=\s*(\d+);/.exec(html)[1]);
+  assert.match(html, new RegExp(`id="meterTrack"[^>]*aria-valuemax="${scale}"`), "the static meter aria-valuemax should equal PERCENT_SCALE");
+  assert.match(html, /\$\("#meterTrack"\)\.setAttribute\("aria-valuemax", PERCENT_SCALE\);/, "startup should mirror aria-valuemax from PERCENT_SCALE");
 });
 
 t("the compression percent display cap is named and derived from PERCENT_SCALE", () => {

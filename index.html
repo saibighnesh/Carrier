@@ -2850,6 +2850,10 @@ const PW_MAX = 128;   // the maxlength on both password fields — effectively p
 // both fields carry maxlength="128" in the static markup (so the cap holds before JS runs); mirror PW_MAX
 // onto them at startup so the live cap follows this constant, not a hand-kept copy in two <input> tags.
 $("#pass").maxLength = $("#rpass").maxLength = PW_MAX;
+// the size meter's progressbar maxes out at a full single message = PERCENT_SCALE percent. The static
+// markup carries aria-valuemax="100" so assistive tech reads it before JS runs; mirror PERCENT_SCALE on
+// at startup so the live ceiling follows the constant rather than a hand-kept copy in the attribute.
+$("#meterTrack").setAttribute("aria-valuemax", PERCENT_SCALE);
 // maxlength truncates in silence. A pasted 200-character diceware passphrase becomes its first 128 with
 // no message and no visual cue in a field showing dots, so the user records and shares a secret that is
 // not the one that encrypted the payload. It still round-trips inside Carrier — the receive field
