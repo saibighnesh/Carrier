@@ -828,6 +828,12 @@ t("reassembleParse message parsing helper is defined", () => {
   assert.match(html, /map\.set\(i, p\[RE_DATA\]\)/, "chunk data should be read at the named RE_DATA group");
   assert.doesNotMatch(html, /bySid\.get\(p\[2\]\)/, "the sid group must not be a bare index 2");
   assert.doesNotMatch(html, /parseInt\(group\[0\]\[4\],/, "the total group must not be a bare index 4");
+  // the names are only correct if the regex's capture groups appear in that exact order. Pin the regex's
+  // leading group order (tag, sid, index, total, then the data group opens) so RE_* can't silently
+  // mismatch the pattern, and pin the constants to the consecutive 1..5 those positions occupy.
+  assert.match(html, /const re = \/\(PXT\|PXC\|PXD\)\\\/\(\[0-9a-f\]\+\)\\\/\(\\d\+\)\\\/\(\\d\+\)\\\/\(/, "the chunk regex groups must be tag, sid, index, total, data in that order");
+  const g = /const RE_TAG = (\d), RE_SID = (\d), RE_INDEX = (\d), RE_TOTAL = (\d), RE_DATA = (\d);/.exec(html);
+  assert.deepEqual(g.slice(1).map(Number), [1,2,3,4,5], "RE_* positions must be the consecutive capture-group numbers 1..5");
 });
 
 t("rsRepair error correction helper is defined", () => {
