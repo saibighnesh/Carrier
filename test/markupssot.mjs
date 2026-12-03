@@ -711,6 +711,10 @@ t("chunkify and reassemble chunk pipeline functions are defined", () => {
 t("recordLoss and migrateLoss storage helpers are defined", () => {
   assert.match(html, /function recordLoss\(lost,\s*seen\)\{/, "recordLoss function should be defined");
   assert.match(html, /function migrateLoss\(\)\{/, "migrateLoss function should be defined");
+  // the observation count at which loss history is aged down is named, not a bare 4000.
+  assert.match(html, /const LOSS_HISTORY_CAP\s*=\s*4000;/, "LOSS_HISTORY_CAP should name the aging threshold");
+  assert.match(html, /while\(N > LOSS_HISTORY_CAP\)\{/, "recordLoss should age against LOSS_HISTORY_CAP, not a bare 4000");
+  assert.doesNotMatch(html, /while\(N > 4000\)/, "recordLoss must not hardcode the 4000 aging threshold");
 });
 
 t("rsBlockLayout block layout calculation helper is defined", () => {
