@@ -12,9 +12,13 @@ const unitsConst = /const BYTES_PER_KB\s*=\s*\d+,\s*BYTES_PER_MB\s*=\s*[^;]+;/.e
 assert.ok(unitsConst, "expected BYTES_PER_KB / BYTES_PER_MB constants in index.html");
 const wholeFromConst = /const KB_WHOLE_FROM\s*=\s*\d+;/.exec(html);
 assert.ok(wholeFromConst, "expected a KB_WHOLE_FROM constant in index.html");
+// fmtKB now reads its decimal places from KB_DECIMALS_*, declared just above the slice — inject them.
+const kbDecimalsConst = /const KB_DECIMALS_TENTH\s*=\s*\d+,\s*KB_DECIMALS_WHOLE\s*=\s*\d+;/.exec(html);
+assert.ok(kbDecimalsConst, "expected KB_DECIMALS_TENTH / KB_DECIMALS_WHOLE constants in index.html");
 const src = [
   unitsConst[0],
   wholeFromConst[0],
+  kbDecimalsConst[0],
   html.slice(html.indexOf("const fmtKB"), html.indexOf("// stamp saved files")),
   "globalThis.__FK = { fmtKB };",
 ].join("\n");

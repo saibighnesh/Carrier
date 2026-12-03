@@ -443,7 +443,10 @@ t("fmtKB byte formatting helper is defined", () => {
   assert.match(html, /const BYTES_PER_KB\s*=\s*1024,\s*BYTES_PER_MB\s*=\s*BYTES_PER_KB\s*\*\s*BYTES_PER_KB;/, "byte-size unit constants should be defined (MB derived from KB)");
   assert.match(html, /const KB_WHOLE_FROM\s*=\s*100;/, "KB_WHOLE_FROM should name the whole-number KB threshold");
   assert.match(html, /const fmtKB\s*=\s*b\s*=>\s*b\s*<\s*BYTES_PER_KB\s*\?\s*b\s*\+\s*" B"/, "fmtKB should format bytes with B, KB, or MB units");
-  assert.match(html, /\.toFixed\(b\s*<\s*KB_WHOLE_FROM\s*\*\s*BYTES_PER_KB\s*\?\s*1\s*:\s*0\)/, "fmtKB should switch decimals at KB_WHOLE_FROM");
+  assert.match(html, /const KB_DECIMALS_TENTH\s*=\s*1,\s*KB_DECIMALS_WHOLE\s*=\s*0;/, "fmtKB decimal places should be named");
+  assert.match(html, /\.toFixed\(b\s*<\s*KB_WHOLE_FROM\s*\*\s*BYTES_PER_KB\s*\?\s*KB_DECIMALS_TENTH\s*:\s*KB_DECIMALS_WHOLE\)/, "fmtKB should switch between the named decimal places at KB_WHOLE_FROM");
+  assert.match(html, /\(b\/BYTES_PER_MB\)\.toFixed\(KB_DECIMALS_TENTH\)/, "fmtKB's MB branch should use KB_DECIMALS_TENTH");
+  assert.doesNotMatch(html, /\?\s*1\s*:\s*0\)\s*\+\s*" KB"/, "fmtKB must not hardcode the KB decimal places");
 });
 
 t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
