@@ -1767,7 +1767,7 @@ function rsRepairB64(map, total, parityRaw){
   // Compare against the PADDED length, not the core: the sender chunked b64 including its '=' padding, so
   // when that padding straddles a boundary the final part can be padding alone — ceil(core/per) is then
   // one short of total and this guard would silently switch recovery off for a perfectly good send.
-  const paddedLen = coreLen + ((4 - coreLen % 4) % 4);
+  const paddedLen = coreLen + ((B64_CYCLE_CHARS - coreLen % B64_CYCLE_CHARS) % B64_CYCLE_CHARS);
   if(Math.ceil(paddedLen / per) !== total) return 0;
   let repaired = 0;
   for(const [blk, parity] of byBlock){
