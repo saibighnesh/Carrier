@@ -489,6 +489,12 @@ t("the meter near-full amber ratio is named", () => {
   const scale = Number(/const PERCENT_SCALE\s*=\s*(\d+);/.exec(html)[1]);
   assert.match(html, new RegExp(`id="meterTrack"[^>]*aria-valuemax="${scale}"`), "the static meter aria-valuemax should equal PERCENT_SCALE");
   assert.match(html, /\$\("#meterTrack"\)\.setAttribute\("aria-valuemax", PERCENT_SCALE\);/, "startup should mirror aria-valuemax from PERCENT_SCALE");
+  // complete the range: the progressbar floor is 0, so aria-valuemin must be 0 for the [0, PERCENT_SCALE]
+  // scale to be coherent for assistive tech.
+  assert.match(html, /id="meterTrack"[^>]*aria-valuemin="0"/, "the meter progressbar floor (aria-valuemin) should be 0");
+  // the amber 'near' warning must stay gated on a single message — once the payload has split (length > 1)
+  // the red 'over' state applies, and showing amber then would contradict it.
+  assert.match(html, /meter\.classList\.toggle\("near", lastChunks\.length === 1 && ratio > METER_NEAR_RATIO\)/, "the amber near warning must be gated on a single message");
 });
 
 t("the compression percent display cap is named and derived from PERCENT_SCALE", () => {
