@@ -572,7 +572,14 @@ t("denseToSyms and symsToDense symbol conversion helpers are defined", () => {
 });
 
 t("lossKey storage key generator helper is defined", () => {
-  assert.match(html, /const lossKey\s*=\s*\(\)\s*=>\s*`carrier_loss_\$\{msgLimit\}`;/, "lossKey should generate carrier_loss_${msgLimit}");
+  assert.match(html, /const LOSS_KEY_LEGACY\s*=\s*"carrier_loss";/, "LOSS_KEY_LEGACY should name the legacy/base storage key");
+  assert.match(html, /const lossKey\s*=\s*\(\)\s*=>\s*`\$\{LOSS_KEY_LEGACY\}_\$\{msgLimit\}`;/, "lossKey should derive from LOSS_KEY_LEGACY + msgLimit");
+  assert.match(html, /lsGet\(LOSS_KEY_LEGACY\)/, "the migration should read the legacy key via LOSS_KEY_LEGACY");
+  assert.match(html, /lsRemove\(LOSS_KEY_LEGACY\)/, "the migration should clear the legacy key via LOSS_KEY_LEGACY");
+  // the migration must only fire when the current per-app key is empty, or importing legacy evidence would
+  // clobber real per-app history already recorded.
+  assert.match(html, /if\(legacy !== null && lsGet\(lossKey\(\)\) === null\)\{/, "legacy migration must be gated on the current key being empty");
+  assert.doesNotMatch(html, /"carrier_loss_\$\{msgLimit\}"|`carrier_loss_\$\{msgLimit\}`/, "lossKey must not re-inline the carrier_loss prefix");
 });
 
 t("scrollBehavior and scrollIntoViewNearest helpers are defined", () => {
@@ -743,6 +750,17 @@ t("binomTail binomial distribution tail helper is defined", () => {
 t("lossPosterior and observeSend Bayesian loss learning helpers are defined", () => {
   assert.match(html, /function lossPosterior\(\)\{/, "lossPosterior function should be defined");
   assert.match(html, /function observeSend\(r,\s*unarrived\)\{/, "observeSend function should be defined");
+  // the implausible-count corruption guard reads a named ceiling, not a bare 1e9.
+  assert.match(html, /const LOSS_COUNT_SANITY_MAX\s*=\s*1e9;/, "LOSS_COUNT_SANITY_MAX should name the implausible-count ceiling");
+  assert.match(html, /seen > LOSS_COUNT_SANITY_MAX/, "the corruption check should compare against LOSS_COUNT_SANITY_MAX, not a bare 1e9");
+  assert.doesNotMatch(html, /seen > 1e9/, "the corruption check must not hardcode 1e9");
+  // it must sit well above the aging cap, or valid aged histories would be wrongly discarded as corrupt.
+  const sanity = Number(/const LOSS_COUNT_SANITY_MAX\s*=\s*([\de.+]+);/.exec(html)[1]);
+  const cap = Number(/const LOSS_HISTORY_CAP\s*=\s*(\d+),/.exec(html)[1]);
+  assert.ok(sanity > cap, "LOSS_COUNT_SANITY_MAX must exceed LOSS_HISTORY_CAP so aged real histories aren't treated as corrupt");
+  // the reset guards two distinct corruptions — more losses than observations, OR an implausible total.
+  // Pin both so neither check is accidentally dropped, which would let garbage poison the posterior.
+  assert.match(html, /if\(lost > seen \|\| seen > LOSS_COUNT_SANITY_MAX\)\{ lost = 0; seen = 0;/, "the corruption reset should cover both lost>seen and seen>LOSS_COUNT_SANITY_MAX");
 });
 
 t("deriveKey and getKeyMaterial Web Crypto helpers are defined", () => {

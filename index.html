@@ -1257,12 +1257,18 @@ const LOSS_PRIOR_A = 1, LOSS_PRIOR_B = 49;
 // LOSS_HISTORY_AGE_DIVISOR so a transport that used to be bad but is now fine can be believed again,
 // instead of an un-aged counter holding a grudge forever.
 const LOSS_HISTORY_CAP = 4000, LOSS_HISTORY_AGE_DIVISOR = 2;
+// a stored observation count above this is implausible (aging caps real counts far below it), so treat it
+// as corrupt/tampered storage and reset rather than trust it.
+const LOSS_COUNT_SANITY_MAX = 1e9;
 // The loss rate is a property of the TRANSPORT, and the app already knows which one is selected. A
 // 60k-character WhatsApp message either arrives or doesn't; 160-character SMS parts drop individually and
 // often. Blending them gives an estimate wrong for both — SMS evidence over-provisions WhatsApp, and the
 // WhatsApp-dominated rate under-provisions SMS badly. Everything else here is already per-app (msgLimit,
 // the meter, the .txt name, the tab title); this was the one per-transport property kept globally.
-const lossKey = () => `carrier_loss_${msgLimit}`;
+// storage key for loss history. LOSS_KEY_LEGACY is the pre-per-app key (now also the per-app key's prefix);
+// the migration below reads and clears it, and the live key appends the chat-app limit.
+const LOSS_KEY_LEGACY = "carrier_loss";
+const lossKey = () => `${LOSS_KEY_LEGACY}_${msgLimit}`;
 // One-time migration of pre-per-app evidence, attributed to the app currently selected rather than
 // discarded: a user with real history shouldn't lose it, and their last-used app is the best guess.
 // Deliberately lazy rather than an IIFE at load. Running it at load means merely *loading* this section
@@ -1273,8 +1279,8 @@ let lossMigrated = false;
 function migrateLoss(){
   if(lossMigrated) return;
   lossMigrated = true;
-  const legacy = lsGet("carrier_loss");
-  if(legacy !== null && lsGet(lossKey()) === null){ lsSet(lossKey(), legacy); lsRemove("carrier_loss"); }
+  const legacy = lsGet(LOSS_KEY_LEGACY);
+  if(legacy !== null && lsGet(lossKey()) === null){ lsSet(lossKey(), legacy); lsRemove(LOSS_KEY_LEGACY); }
 }
 function lossPosterior(){
   migrateLoss();
@@ -1283,7 +1289,7 @@ function lossPosterior(){
   if(rec){
     const m = /^(\d+),(\d+)$/.exec(rec);
     if(m){ lost = +m[1]; seen = +m[2]; }
-    if(lost > seen || seen > 1e9){ lost = 0; seen = 0; lsRemove(lossKey()); }   // corrupt/tampered
+    if(lost > seen || seen > LOSS_COUNT_SANITY_MAX){ lost = 0; seen = 0; lsRemove(lossKey()); }   // corrupt/tampered
   }
   return { a: LOSS_PRIOR_A + lost, b: LOSS_PRIOR_B + (seen - lost), lost, seen };
 }
