@@ -755,6 +755,7 @@ t("lossPosterior and observeSend Bayesian loss learning helpers are defined", ()
   const sanity = Number(/const LOSS_COUNT_SANITY_MAX\s*=\s*([\de.+]+);/.exec(html)[1]);
   const cap = Number(/const LOSS_HISTORY_CAP\s*=\s*(\d+),/.exec(html)[1]);
   assert.ok(sanity > cap, "LOSS_COUNT_SANITY_MAX must exceed LOSS_HISTORY_CAP so aged real histories aren't treated as corrupt");
+});
 
 t("deriveKey and getKeyMaterial Web Crypto helpers are defined", () => {
   assert.match(html, /async function deriveKey\(password,\s*salt\)\{/, "deriveKey function should be defined");
