@@ -619,6 +619,8 @@ const truncPreview = c => c.length > CHUNK_PREVIEW ? c.slice(0, CHUNK_PREVIEW) +
 // only these raster image types may be turned into a blob and opened — never text/html or svg (XSS)
 const ALLOWED_IMG = new Set(["image/webp","image/jpeg","image/png","image/gif","image/avif"]);
 const IMAGE_MIME_PREFIX = "image/";   // MIME type prefix that marks a droppable/pasteable image
+// uppercase subtype label from an image MIME ("image/jpeg" -> "JPEG"), dropping any "+xml"/";param" suffix.
+const imageSubtypeLabel = m => (m || "").replace(/^image\//, "").split(/[+;]/)[0].toUpperCase();
 // filename fallback when a dropped/pasted file has no MIME type — the raster extensions a browser can decode
 const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i;
 // "PXT1" — Carrier payload signature (PXT + format version 1). Encode the string to its bytes rather than
@@ -2286,7 +2288,7 @@ async function refresh(){
   }
   // scope translate=no to the numbers/units only, so page-translation can still render the prose
   // ("% of original", "chars") while never rewriting the digits, KB/MB, or the × separator
-  const outFmt = (srcMime || "").replace(/^image\//, "").toUpperCase();   // WEBP or JPEG — the encoder's chosen format
+  const outFmt = imageSubtypeLabel(srcMime);   // WEBP or JPEG — the encoder's chosen format
   $("#sizeOut").innerHTML = `${noTranslate(fmtKB(img.length))} <small>${outFmt ? `${noTranslate(outFmt)} · ` : ""}${noTranslate(`${img._w}×${img._h}`)}${pctOrig}</small>`;
   // With Compact on, show what it saved against the Base64 the user would otherwise be pasting. The
   // character count alone is only meaningful next to the number it replaced — "6,352 chars" means
@@ -3316,7 +3318,7 @@ async function handleFile(file){
     // a role=button element's aria-label WINS over alt, so fold the alt's description INTO the label —
     // otherwise a screen reader hears only "open full size, button" and loses the image description
     $("#thumb").setAttribute("aria-label", `${previewDesc}${FULLSIZE_HINT}`);
-    const fmt = file.type ? file.type.replace(/^image\//, "").split(/[+;]/)[0].toUpperCase() : "";   // "image/jpeg" → "JPEG"
+    const fmt = imageSubtypeLabel(file.type);   // "image/jpeg" → "JPEG"; "" for a typeless file (helper handles falsy)
     $("#origOut").innerHTML = sizeStr + ` <small>${fmt ? fmt + " · " : ""}${srcImage.naturalWidth}×${srcImage.naturalHeight}</small>`;
     $("#origOut").title = `${file.size.toLocaleString()} bytes${fmt ? " · " + fmt : ""} · ${srcImage.naturalWidth}×${srcImage.naturalHeight}`;   // exact size on hover
     document.title = `${name} — Carrier`;
