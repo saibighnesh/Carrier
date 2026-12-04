@@ -480,6 +480,9 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
   assert.doesNotMatch(html, /\(n \* 100\)/, "parity-plan percent should use PERCENT_SCALE, not a bare 100");
   assert.doesNotMatch(html, /post\.b\) \* 100\b/, "loss-rate percent should use PERCENT_SCALE, not a bare 100");
   assert.doesNotMatch(html, /b64Equiv \* 100\b/, "the Base64-equivalent percent should use PERCENT_SCALE, not a bare 100");
+  // enumerating individual sites keeps missing new ones (this very straggler escaped), so forbid ANY bare
+  // × 100 multiplication outright — every fraction→percent conversion must go through PERCENT_SCALE.
+  assert.doesNotMatch(html, /\*\s*100\b/, "no fraction-to-percent conversion should multiply by a bare 100; use PERCENT_SCALE");
 });
 
 t("the fine-decimal probability threshold is named", () => {
