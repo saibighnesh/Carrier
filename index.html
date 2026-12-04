@@ -2282,7 +2282,7 @@ async function refresh(){
   const b64Equiv = textCodec === "dense" ? b64CharCount(dense2ByteLength(b64)) : 0;
   // state the real fraction, not a slogan: v2 is 6/14 = 43% of Base64, and "half" would overstate it
   const savedTag = (b64Equiv > b64.length)
-    ? ` <small>chars · ${Math.round(b64.length / b64Equiv * 100)}% of ${b64Equiv.toLocaleString()} as Base64</small>`
+    ? ` <small>chars · ${Math.round(b64.length / b64Equiv * PERCENT_SCALE)}% of ${b64Equiv.toLocaleString()} as Base64</small>`
     : " <small>chars</small>";
   $("#charOut").innerHTML = `${noTranslate(b64.length.toLocaleString())}${savedTag}`;
   // name the encoding actually in use. This said "once Base64-encoded" unconditionally, which is simply

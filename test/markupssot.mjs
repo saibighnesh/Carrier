@@ -470,7 +470,7 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
   // every ratio-to-percent conversion should read PERCENT_SCALE — six call sites across the stats line,
   // the parity-plan note, the loss rate and the reassembly progress. None should re-inline a bare * 100.
   const uses = html.match(/\*\s*PERCENT_SCALE\b/g) || [];
-  assert.ok(uses.length >= 6, `expected at least 6 PERCENT_SCALE conversions, found ${uses.length}`);
+  assert.ok(uses.length >= 7, `expected at least 7 PERCENT_SCALE conversions, found ${uses.length}`);
   // forbid a bare * 100 at every one of the six converted sites, not just a couple — otherwise a single
   // reverted conversion could slip back in unnoticed.
   assert.doesNotMatch(html, /\/ origBytes \* 100\b/, "compression percent should use PERCENT_SCALE, not a bare 100");
@@ -479,6 +479,7 @@ t("PERCENT_SCALE names the fraction-to-percent multiplier", () => {
   assert.doesNotMatch(html, /\(ratio\*100\)/, "compression-ratio percent should use PERCENT_SCALE, not a bare 100");
   assert.doesNotMatch(html, /\(n \* 100\)/, "parity-plan percent should use PERCENT_SCALE, not a bare 100");
   assert.doesNotMatch(html, /post\.b\) \* 100\b/, "loss-rate percent should use PERCENT_SCALE, not a bare 100");
+  assert.doesNotMatch(html, /b64Equiv \* 100\b/, "the Base64-equivalent percent should use PERCENT_SCALE, not a bare 100");
 });
 
 t("the fine-decimal probability threshold is named", () => {
