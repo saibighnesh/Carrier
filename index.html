@@ -1257,6 +1257,9 @@ const LOSS_PRIOR_A = 1, LOSS_PRIOR_B = 49;
 // LOSS_HISTORY_AGE_DIVISOR so a transport that used to be bad but is now fine can be believed again,
 // instead of an un-aged counter holding a grudge forever.
 const LOSS_HISTORY_CAP = 4000, LOSS_HISTORY_AGE_DIVISOR = 2;
+// a stored observation count above this is implausible (aging caps real counts far below it), so treat it
+// as corrupt/tampered storage and reset rather than trust it.
+const LOSS_COUNT_SANITY_MAX = 1e9;
 // The loss rate is a property of the TRANSPORT, and the app already knows which one is selected. A
 // 60k-character WhatsApp message either arrives or doesn't; 160-character SMS parts drop individually and
 // often. Blending them gives an estimate wrong for both — SMS evidence over-provisions WhatsApp, and the
@@ -1286,7 +1289,7 @@ function lossPosterior(){
   if(rec){
     const m = /^(\d+),(\d+)$/.exec(rec);
     if(m){ lost = +m[1]; seen = +m[2]; }
-    if(lost > seen || seen > 1e9){ lost = 0; seen = 0; lsRemove(lossKey()); }   // corrupt/tampered
+    if(lost > seen || seen > LOSS_COUNT_SANITY_MAX){ lost = 0; seen = 0; lsRemove(lossKey()); }   // corrupt/tampered
   }
   return { a: LOSS_PRIOR_A + lost, b: LOSS_PRIOR_B + (seen - lost), lost, seen };
 }
