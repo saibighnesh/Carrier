@@ -613,6 +613,7 @@ const targetBytes = () => Math.floor((msgLimit - chunkPrefixLen(1)) * (textBitsP
 const MIN_FITTABLE_BYTES = 1200;
 const CHUNK_RENDER_CAP = 200;     // cap DOM cards — tiny per-app limits (SMS) can produce thousands of chunks
 const CHUNK_PREVIEW = 280;        // chars of a chunk shown on a card; the full text is swapped in for printing
+const PREVIEW_ELLIPSIS = " …";    // appended when a chunk card shows a truncated preview
 // only these raster image types may be turned into a blob and opened — never text/html or svg (XSS)
 const ALLOWED_IMG = new Set(["image/webp","image/jpeg","image/png","image/gif","image/avif"]);
 const IMAGE_MIME_PREFIX = "image/";   // MIME type prefix that marks a droppable/pasteable image
@@ -2536,7 +2537,7 @@ function chunkCardContent(c, i, dataParts = chunkDataCount()){
     dataAriaLabel: isParity
       ? `Recovery part ${i - dataParts + 1} of ${total - dataParts} content — use Copy button to copy`
       : `Message ${i+1} of ${total} content — use Copy button to copy`,
-    preview: c.length > CHUNK_PREVIEW ? c.slice(0, CHUNK_PREVIEW) + " …" : c,
+    preview: c.length > CHUNK_PREVIEW ? c.slice(0, CHUNK_PREVIEW) + PREVIEW_ELLIPSIS : c,
   };
 }
 function makeChunkCard(c, i, dataParts){
@@ -2674,7 +2675,7 @@ function setChunkText(full){
   $("#chunks").querySelectorAll(".data").forEach(d=>{
     const c = lastChunks[+d.dataset.i];
     if(c == null) return;
-    d.textContent = full ? c : (c.length > CHUNK_PREVIEW ? c.slice(0, CHUNK_PREVIEW) + " …" : c);
+    d.textContent = full ? c : (c.length > CHUNK_PREVIEW ? c.slice(0, CHUNK_PREVIEW) + PREVIEW_ELLIPSIS : c);
   });
 }
 window.addEventListener("beforeprint", ()=>setChunkText(true));

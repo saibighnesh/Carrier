@@ -210,6 +210,11 @@ t("resetReceivedImage helper resets rimg attributes and clears rCaption", () => 
 t("CHUNK_RENDER_CAP and CHUNK_PREVIEW bounds are defined", () => {
   assert.match(html, /const CHUNK_RENDER_CAP\s*=\s*200;/, "CHUNK_RENDER_CAP should be 200");
   assert.match(html, /const CHUNK_PREVIEW\s*=\s*280;/, "CHUNK_PREVIEW should be 280");
+  // the truncated-preview suffix is named and shared by both the preview field and the card text.
+  assert.match(html, /const PREVIEW_ELLIPSIS\s*=\s*" …";/, "PREVIEW_ELLIPSIS should name the truncation suffix");
+  const ellipsisUses = html.match(/\+ PREVIEW_ELLIPSIS/g) || [];
+  assert.ok(ellipsisUses.length >= 2, `both truncation sites should use PREVIEW_ELLIPSIS, found ${ellipsisUses.length}`);
+  assert.doesNotMatch(html, /CHUNK_PREVIEW\) \+ " …"/, "truncation must use PREVIEW_ELLIPSIS, not a bare \" …\"");
 });
 
 t("MAGIC wire signature matches PXT1 format", () => {
