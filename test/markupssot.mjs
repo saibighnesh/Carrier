@@ -172,6 +172,13 @@ t("MSG_LIMITS maps chat app limits and matches select options in markup", () => 
 t("ALLOWED_IMG whitelist guards against non-raster image types", () => {
   assert.match(html, /const ALLOWED_IMG\s*=\s*new Set\(\["image\/webp","image\/jpeg","image\/png","image\/gif","image\/avif"\]\);/, "ALLOWED_IMG Set should define safe image mime types");
   assert.match(html, /if\(!ALLOWED_IMG\.has\(claimed\)\)\s*throw new Error\(/, "received image decode must check claimed mime against ALLOWED_IMG");
+  // the image MIME prefix and the no-MIME filename fallback regex are named, not inline literals.
+  assert.match(html, /const IMAGE_MIME_PREFIX\s*=\s*"image\/";/, "IMAGE_MIME_PREFIX should name the image/ MIME prefix");
+  assert.match(html, /const IMAGE_EXT_RE\s*=\s*\/\\\.\(jpe\?g\|png\|webp\|gif\|avif\|bmp\|heic\|heif\)\$\/i;/, "IMAGE_EXT_RE should name the raster-extension fallback regex");
+  const prefixUses = html.match(/\.startsWith\(IMAGE_MIME_PREFIX\)/g) || [];
+  assert.ok(prefixUses.length >= 2, `drop and paste should both test startsWith(IMAGE_MIME_PREFIX), found ${prefixUses.length}`);
+  assert.match(html, /IMAGE_EXT_RE\.test\(file\.name \|\| ""\)/, "the no-MIME fallback should test IMAGE_EXT_RE");
+  assert.doesNotMatch(html, /\.startsWith\("image\/"\)/, "image checks must use IMAGE_MIME_PREFIX, not the bare \"image/\" string");
 });
 
 t("recvVisible and sendVisible helpers reflect the hidden state of tabs", () => {

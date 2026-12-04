@@ -615,6 +615,9 @@ const CHUNK_RENDER_CAP = 200;     // cap DOM cards — tiny per-app limits (SMS)
 const CHUNK_PREVIEW = 280;        // chars of a chunk shown on a card; the full text is swapped in for printing
 // only these raster image types may be turned into a blob and opened — never text/html or svg (XSS)
 const ALLOWED_IMG = new Set(["image/webp","image/jpeg","image/png","image/gif","image/avif"]);
+const IMAGE_MIME_PREFIX = "image/";   // MIME type prefix that marks a droppable/pasteable image
+// filename fallback when a dropped/pasted file has no MIME type — the raster extensions a browser can decode
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i;
 // "PXT1" — Carrier payload signature (PXT + format version 1). Encode the string to its bytes rather than
 // hand-maintain the hex, so the array can't disagree with the name it is documented as.
 const MAGIC = [...new TextEncoder().encode("PXT1")]; // [0x50,0x58,0x54,0x31]
@@ -3255,7 +3258,7 @@ document.addEventListener("paste", e=>{
   const items = e.clipboardData && e.clipboardData.items;
   if(!items) return;
   for(const it of items){
-    if(it.kind === "file" && it.type.startsWith("image/")){
+    if(it.kind === "file" && it.type.startsWith(IMAGE_MIME_PREFIX)){
       const f = it.getAsFile();
       if(f){ e.preventDefault(); handleFile(f); return; }
     }
@@ -3279,7 +3282,7 @@ async function handleFile(file){
   // canvas via loadImage, and a RECEIVED payload's mime is still checked against ALLOWED_IMG before any
   // blob is built. A file that genuinely isn't an image now fails at loadImage with the accurate
   // "Couldn't decode that image" instead of a wrong error up front.
-  const looksImage = file.type ? file.type.startsWith("image/") : /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i.test(file.name || "");
+  const looksImage = file.type ? file.type.startsWith(IMAGE_MIME_PREFIX) : IMAGE_EXT_RE.test(file.name || "");
   if(!looksImage){ showDropErr("Please choose an image file."); handling = false; return; }
   drop.querySelector("strong").textContent = "Reading…";   // decoding a big photo isn't instant — show progress
   const myToken = ++loadToken;   // bumped by resetSend too, so a Start-over mid-decode abandons this load
