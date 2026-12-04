@@ -226,6 +226,12 @@ t("pad2, localDate, and localStamp format local calendar dates and timestamps", 
   assert.match(html, /const TIME_FIELD_DIGITS\s*=\s*2;/, "TIME_FIELD_DIGITS should name the two-digit timestamp field width");
   assert.match(html, /const pad2\s*=\s*n\s*=>\s*String\(n\)\.padStart\(TIME_FIELD_DIGITS,\s*"0"\);/, "pad2 should pad to TIME_FIELD_DIGITS, not a bare 2");
   assert.doesNotMatch(html, /padStart\(2,\s*"0"\)/, "pad2 must not hardcode the 2-digit width");
+  // the plural suffix helper replaces the `n!==1?"s":""` ternary across every "N message(s)/part(s)" string.
+  assert.match(html, /const plural\s*=\s*n\s*=>\s*n\s*!==\s*1\s*\?\s*"s"\s*:\s*"";/, "plural should map a count to its English plural suffix");
+  const pluralUses = html.match(/\$\{plural\(/g) || [];
+  assert.ok(pluralUses.length >= 12, `expected plural() at many sites, found ${pluralUses.length}`);
+  // no template interpolation should still inline the n!==1?"s":"" ternary (the helper's own body aside).
+  assert.doesNotMatch(html, /\$\{[^{}]*!==\s*1\s*\?\s*"s"\s*:\s*""\}/, "pluralization in templates must use plural(), not an inline ternary");
   // localDate/localStamp build a fixed-width YYYY-MM-DD-HH-MM-SS layout that assumes two-digit fields;
   // pin the value so a change to TIME_FIELD_DIGITS can't quietly reshape every saved filename's timestamp.
   assert.equal(Number(/const TIME_FIELD_DIGITS\s*=\s*(\d+);/.exec(html)[1]), 2, "TIME_FIELD_DIGITS must be 2 — the timestamp layout depends on two-digit fields");
