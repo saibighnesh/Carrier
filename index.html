@@ -1262,7 +1262,10 @@ const LOSS_HISTORY_CAP = 4000, LOSS_HISTORY_AGE_DIVISOR = 2;
 // often. Blending them gives an estimate wrong for both — SMS evidence over-provisions WhatsApp, and the
 // WhatsApp-dominated rate under-provisions SMS badly. Everything else here is already per-app (msgLimit,
 // the meter, the .txt name, the tab title); this was the one per-transport property kept globally.
-const lossKey = () => `carrier_loss_${msgLimit}`;
+// storage key for loss history. LOSS_KEY_LEGACY is the pre-per-app key (now also the per-app key's prefix);
+// the migration below reads and clears it, and the live key appends the chat-app limit.
+const LOSS_KEY_LEGACY = "carrier_loss";
+const lossKey = () => `${LOSS_KEY_LEGACY}_${msgLimit}`;
 // One-time migration of pre-per-app evidence, attributed to the app currently selected rather than
 // discarded: a user with real history shouldn't lose it, and their last-used app is the best guess.
 // Deliberately lazy rather than an IIFE at load. Running it at load means merely *loading* this section
@@ -1273,8 +1276,8 @@ let lossMigrated = false;
 function migrateLoss(){
   if(lossMigrated) return;
   lossMigrated = true;
-  const legacy = lsGet("carrier_loss");
-  if(legacy !== null && lsGet(lossKey()) === null){ lsSet(lossKey(), legacy); lsRemove("carrier_loss"); }
+  const legacy = lsGet(LOSS_KEY_LEGACY);
+  if(legacy !== null && lsGet(lossKey()) === null){ lsSet(lossKey(), legacy); lsRemove(LOSS_KEY_LEGACY); }
 }
 function lossPosterior(){
   migrateLoss();

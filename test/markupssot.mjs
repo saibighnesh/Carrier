@@ -572,7 +572,11 @@ t("denseToSyms and symsToDense symbol conversion helpers are defined", () => {
 });
 
 t("lossKey storage key generator helper is defined", () => {
-  assert.match(html, /const lossKey\s*=\s*\(\)\s*=>\s*`carrier_loss_\$\{msgLimit\}`;/, "lossKey should generate carrier_loss_${msgLimit}");
+  assert.match(html, /const LOSS_KEY_LEGACY\s*=\s*"carrier_loss";/, "LOSS_KEY_LEGACY should name the legacy/base storage key");
+  assert.match(html, /const lossKey\s*=\s*\(\)\s*=>\s*`\$\{LOSS_KEY_LEGACY\}_\$\{msgLimit\}`;/, "lossKey should derive from LOSS_KEY_LEGACY + msgLimit");
+  assert.match(html, /lsGet\(LOSS_KEY_LEGACY\)/, "the migration should read the legacy key via LOSS_KEY_LEGACY");
+  assert.match(html, /lsRemove\(LOSS_KEY_LEGACY\)/, "the migration should clear the legacy key via LOSS_KEY_LEGACY");
+  assert.doesNotMatch(html, /"carrier_loss_\$\{msgLimit\}"|`carrier_loss_\$\{msgLimit\}`/, "lossKey must not re-inline the carrier_loss prefix");
 });
 
 t("scrollBehavior and scrollIntoViewNearest helpers are defined", () => {
