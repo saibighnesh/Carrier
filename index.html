@@ -3434,7 +3434,7 @@ function updateProgress(){
     // ~size of the assembled payload: Base64 decodes to ¾ its length (a rough figure — a couple bytes
     // of padding — but enough to tell the user how big the incoming image is before they reveal it)
     const approx = fmtKB(payloadBytes(r));
-    p.append("Got all ", b(r.total), ` part${r.total>1?"s":""} (~${approx}). Ready to reveal.`);
+    p.append("Got all ", b(r.total), ` part${plural(r.total)} (~${approx}). Ready to reveal.`);
     // say it plainly when the set was only complete BECAUSE of the recovery parts — the user is about to
     // reveal an image assembled from data that never arrived, and that is worth knowing rather than hiding
     if(r.repaired){
@@ -3795,7 +3795,7 @@ async function doReveal(){
     // use `now` (the re-validated reassembly), not the pre-await `r`: the winning payload is identical
     // (now.s === snapshot) but the session SET may have changed during the await, so r.multiSession /
     // r.total could be stale — a stray chunk added or removed mid-derive would mislabel the result.
-    const parts = `${now.total} part${now.total>1?"s":""}`;   // provenance: how many chunks rebuilt this image
+    const parts = `${now.total} part${plural(now.total)}`;   // provenance: how many chunks rebuilt this image
     const lockTag = (headerFlags(now.s) & FLAG_ENCRYPTED) ? " · 🔒 encrypted" : "";   // note the message travelled encrypted
     // an unlocked message that passed its CRC-32 is worth saying so: it's the difference between "this
     // rendered" and "these are byte-for-byte the sender's pixels". Encrypted messages already imply it
