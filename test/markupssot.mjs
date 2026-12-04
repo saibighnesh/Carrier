@@ -887,6 +887,10 @@ t("parityChunksB64 and parityChunksDense parity chunk generators are defined", (
 
 t("reassembleParse message parsing helper is defined", () => {
   assert.match(html, /function reassembleParse\(text\)\{/, "reassembleParse function should be defined");
+  // the complete-session rank boost is named, not a bare 1e9.
+  assert.match(html, /const SESSION_COMPLETE_RANK\s*=\s*1e9;/, "SESSION_COMPLETE_RANK should name the completeness rank boost");
+  assert.match(html, /\(present >= t \? SESSION_COMPLETE_RANK : 0\) \+ present/, "the session score should use SESSION_COMPLETE_RANK, not a bare 1e9");
+  assert.doesNotMatch(html, /present >= t \? 1e9 : 0/, "the session score must not hardcode 1e9");
   // the chunk regex's capture-group positions are named, not bare array indices.
   assert.match(html, /const RE_TAG = 1, RE_SID = 2, RE_INDEX = 3, RE_TOTAL = 4, RE_DATA = 5;/, "the chunk regex capture-group positions should be named");
   assert.match(html, /parseInt\(group\[0\]\[RE_TOTAL\], DECIMAL_RADIX\)/, "the total should be read at the named RE_TOTAL group");
