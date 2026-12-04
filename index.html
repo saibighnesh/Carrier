@@ -3318,7 +3318,7 @@ async function handleFile(file){
     // a role=button element's aria-label WINS over alt, so fold the alt's description INTO the label —
     // otherwise a screen reader hears only "open full size, button" and loses the image description
     $("#thumb").setAttribute("aria-label", `${previewDesc}${FULLSIZE_HINT}`);
-    const fmt = file.type ? imageSubtypeLabel(file.type) : "";   // "image/jpeg" → "JPEG"
+    const fmt = imageSubtypeLabel(file.type);   // "image/jpeg" → "JPEG"; "" for a typeless file (helper handles falsy)
     $("#origOut").innerHTML = sizeStr + ` <small>${fmt ? fmt + " · " : ""}${srcImage.naturalWidth}×${srcImage.naturalHeight}</small>`;
     $("#origOut").title = `${file.size.toLocaleString()} bytes${fmt ? " · " + fmt : ""} · ${srcImage.naturalWidth}×${srcImage.naturalHeight}`;   // exact size on hover
     document.title = `${name} — Carrier`;

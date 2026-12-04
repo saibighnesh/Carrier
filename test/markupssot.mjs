@@ -185,7 +185,8 @@ t("ALLOWED_IMG whitelist guards against non-raster image types", () => {
   // both format-label sites derive the uppercase subtype via one helper that strips the image/ prefix.
   assert.match(html, /const imageSubtypeLabel\s*=\s*m\s*=>\s*\(m \|\| ""\)\.replace\(\/\^image\\\/\/, ""\)\.split\(\/\[\+;\]\/\)\[0\]\.toUpperCase\(\);/, "imageSubtypeLabel should strip the image/ prefix and uppercase the subtype");
   assert.match(html, /const outFmt = imageSubtypeLabel\(srcMime\);/, "the encoder format label should use imageSubtypeLabel");
-  assert.match(html, /imageSubtypeLabel\(file\.type\)/, "the dropped-file format label should use imageSubtypeLabel");
+  assert.match(html, /const fmt = imageSubtypeLabel\(file\.type\);/, "the dropped-file label should call imageSubtypeLabel directly (the helper handles a falsy type)");
+  assert.doesNotMatch(html, /file\.type \? imageSubtypeLabel/, "the redundant file.type ternary should be gone now the helper is null-safe");
   assert.doesNotMatch(html, /file\.type\.replace\(\/\^image\\\//, "the dropped-file label must go through imageSubtypeLabel, not an inline strip");
   // the no-MIME fallback must recognize every type we already accept by MIME, or a dropped file with no
   // type but an accepted extension would be rejected. Rebuild IMAGE_EXT_RE and test each ALLOWED_IMG subtype.
