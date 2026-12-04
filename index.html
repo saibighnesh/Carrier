@@ -664,6 +664,9 @@ const fmtKB = b => b < BYTES_PER_KB ? b + " B" : b < BYTES_PER_MB ? (b/BYTES_PER
 // yesterday's. A backup is read by a human in their own timezone; stamp it in theirs.
 const TIME_FIELD_DIGITS = 2;   // month, day, hour, minute, second each render as two digits in a timestamp
 const pad2 = n => String(n).padStart(TIME_FIELD_DIGITS, "0");
+// English plural suffix for a count: "" for exactly one, "s" otherwise. Replaces the `n!==1?"s":""`
+// ternary repeated across every "N message(s)/part(s)" string in the UI and the saved-file header.
+const plural = n => n !== 1 ? "s" : "";
 const localDate = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
 const localStamp = (d = new Date()) => `${localDate(d)}-${pad2(d.getHours())}-${pad2(d.getMinutes())}-${pad2(d.getSeconds())}`;
 
@@ -2103,7 +2106,7 @@ function paintSent(){
   if(multi && sent > 0 && next >= 0){
     const left = total - sent;
     restBtn.textContent = `Copy remaining ${left}`;
-    restBtn.setAttribute("aria-label", `Copy the ${left} message${left!==1?"s":""} not yet sent, as one block`);
+    restBtn.setAttribute("aria-label", `Copy the ${left} message${plural(left)} not yet sent, as one block`);
   }
   resetBtn.classList.toggle("hidden", !multi || sent === 0);
   // the stale warning outranks the progress line: it is about the parts already gone, not the ones left
@@ -2298,7 +2301,7 @@ async function refresh(){
   // image and how much is insurance, which is the figure they need to judge the recovery setting
   $("#msgOut").title = parityCount > 0
     ? `${lastChunks.length} ${appName} messages to send — ${dataCount} carrying the image, ${parityCount} recovery`
-    : `${lastChunks.length} ${appName} message${lastChunks.length!==1?"s":""} to send`;
+    : `${lastChunks.length} ${appName} message${plural(lastChunks.length)} to send`;
   $("#encTag").textContent = pw ? " · 🔒 encrypted" : "";   // tell the user the copied text is locked
   // meter (fill of one message) — divide by the real data capacity (limit minus the chunk prefix),
   // not the raw limit, so at small app limits the % doesn't read "under" while already spilling to 2 parts
@@ -2406,16 +2409,16 @@ function showPlan(){
   // The raw counts are shown alongside so the estimate is auditable rather than merely asserted.
   const est = post.a / (post.a + post.b);
   const basis = post.seen > 0
-    ? `an estimated ${pct(est)}% loss rate (${post.lost} of ${post.seen} part${post.seen!==1?"s":""} lost so far)`
+    ? `an estimated ${pct(est)}% loss rate (${post.lost} of ${post.seen} part${plural(post.seen)} lost so far)`
     : `an assumed ${pct(LOSS_PRIOR_A / (LOSS_PRIOR_A + LOSS_PRIOR_B))}% loss rate — this device hasn't received a send yet`;
   if(level === "auto"){
     const plan = lastPlan || planParity(dataParts, RS_TARGET, post, ceiling);
     const bare = plan.uncoded || 0;
     el.className = plan.met ? "note ok" : "note warn";
     el.textContent = plan.met
-      ? `Auto chose ${plan.k} recovery part${plan.k!==1?"s":""} per block (+${extra} message${extra!==1?"s":""}): about ${pct(plan.imageProb)}% chance this arrives complete, at ${basis}.`
-      : `Recovery is capped at +${extra} message${extra!==1?"s":""} and reaches about ${pct(plan.imageProb)}%, at ${basis}.`
-        + (bare ? ` ${bare} part${bare!==1?"s":""} can't be covered by recovery at all — lower the max size, or pick an app with a bigger per-message limit.`
+      ? `Auto chose ${plan.k} recovery part${plural(plan.k)} per block (+${extra} message${plural(extra)}): about ${pct(plan.imageProb)}% chance this arrives complete, at ${basis}.`
+      : `Recovery is capped at +${extra} message${plural(extra)} and reaches about ${pct(plan.imageProb)}%, at ${basis}.`
+        + (bare ? ` ${bare} part${plural(bare)} can't be covered by recovery at all — lower the max size, or pick an app with a bigger per-message limit.`
                 : " Insuring past this point costs more messages than the image itself — a smaller image, or sending the .txt as a file, beats buying more recovery.");
   } else {
     // a fixed level gets the same honest number, over the same real layout — its k varies with block size
@@ -2423,8 +2426,8 @@ function showPlan(){
     const prob = imageProb(layout, post.a, post.b);
     const bare = uncodedParts(layout);
     el.className = prob >= RS_TARGET ? "note ok" : "note warn";
-    el.textContent = `${extra} recovery message${extra!==1?"s":""}: about ${pct(prob)}% chance this arrives complete, at ${basis}.`
-      + (bare ? ` ${bare} part${bare!==1?"s":""} can't be covered by recovery.` : "")
+    el.textContent = `${extra} recovery message${plural(extra)}: about ${pct(prob)}% chance this arrives complete, at ${basis}.`
+      + (bare ? ` ${bare} part${plural(bare)} can't be covered by recovery.` : "")
       + (prob < RS_TARGET ? ` Auto would pick a level that clears ${Math.round(RS_TARGET * PERCENT_SCALE)}% where it can.` : "");
   }
   el.classList.remove("hidden");
@@ -2609,7 +2612,7 @@ function renderChunks(){
   // "3,214 chunks" over a list that exposes only 200 listitems
   box.setAttribute("aria-label", lastChunks.length > CHUNK_RENDER_CAP
     ? `${lastChunks.length} message chunks — showing the first ${CHUNK_RENDER_CAP}`
-    : `${lastChunks.length} message chunk${lastChunks.length !== 1 ? "s" : ""}`);
+    : `${lastChunks.length} message chunk${plural(lastChunks.length)}`);
   // Patch in place when the card COUNT hasn't changed since the last render — the common case while
   // dragging quality/size, where content changes every debounced tick (a new pack mints a new session id
   // every time) but how many parts are shown usually doesn't. Any count change (first render, growing,
@@ -2630,7 +2633,7 @@ function renderChunks(){
   const moreEl = $("#chunksMore");
   if(lastChunks.length > CHUNK_RENDER_CAP){
     const rest = lastChunks.length - CHUNK_RENDER_CAP;
-    moreEl.textContent = `+${rest.toLocaleString()} more message${rest!==1?"s":""} not shown — use “Copy all messages” or “Save as .txt” to get every part.`;
+    moreEl.textContent = `+${rest.toLocaleString()} more message${plural(rest)} not shown — use “Copy all messages” or “Save as .txt” to get every part.`;
     moreEl.classList.remove("hidden");
   } else {
     moreEl.textContent = ""; moreEl.classList.add("hidden");
@@ -3092,7 +3095,7 @@ $("#copyRest").addEventListener("click", async ()=>{
   try{
     await writeToClipboard(rest.join("\n\n"));
     markSentBatch(rest);   // hides this button if every part is still live and now sent
-    flashButton(btn, `Copied ${rest.length} ✓`, `Copied the ${rest.length} remaining message${rest.length!==1?"s":""}`);
+    flashButton(btn, `Copied ${rest.length} ✓`, `Copied the ${rest.length} remaining message${plural(rest.length)}`);
   }catch{
     flashButton(btn, COPY_FAIL, COPY_FAIL_ARIA);
   }
@@ -3189,7 +3192,7 @@ $("#saveTxt").addEventListener("click", ()=>{
   // record the recovery split in the backup. A saved .txt is read months later, often by someone deciding
   // whether a short paste is complete — "24 image + 5 recovery" answers that where a bare total can't.
   const dataN = chunkDataCount(), parityN = n - dataN;
-  const recoveryNote = parityN > 0 ? ` ${dataN} carry the image and ${parityN} are recovery parts, so up to ${parityN} missing message${parityN!==1?"s":""} per block can be rebuilt.` : "";
+  const recoveryNote = parityN > 0 ? ` ${dataN} carry the image and ${parityN} are recovery parts, so up to ${parityN} missing message${plural(parityN)} per block can be rebuilt.` : "";
   // A Compact backup is unreadable to a Carrier that predates the encoding, and the failure it produces
   // is "no Carrier message found" — which reads as a corrupt file rather than a version mismatch. Say so
   // in the file itself, since that is the only place a reader six months from now will look.
@@ -3198,7 +3201,7 @@ $("#saveTxt").addEventListener("click", ()=>{
     : "";
   // stamp the version in the same header, not just the footer — this file may get forwarded or opened
   // months later on a different machine, far from whatever tab it was saved from.
-  const header = `# Carrier v${APP_VERSION} — ${n} message${n!==1?"s":""} for ${appName}, saved ${savedOn}.${recoveryNote}${compactNote} Paste every line below into Carrier's Receive tab (order doesn't matter) to rebuild the image.\n\n`;
+  const header = `# Carrier v${APP_VERSION} — ${n} message${plural(n)} for ${appName}, saved ${savedOn}.${recoveryNote}${compactNote} Paste every line below into Carrier's Receive tab (order doesn't matter) to rebuild the image.\n\n`;
   const blob = new Blob([header + lastChunks.join("\n\n")], {type:"text/plain"});
   // reclaim the *previous* save's URL now rather than on a fixed timer: a timer set too short frees the
   // blob before a lingering "Always ask where to save" dialog reads it, producing a 0-byte/truncated
@@ -3220,7 +3223,7 @@ $("#saveTxt").addEventListener("click", ()=>{
   for(const c of lastChunks) sentChunks.add(c);
   staleSend = false;
   paintSent();
-  flashButton($("#saveTxt"), "Saved ✓", `Saved ${lastChunks.length} message${lastChunks.length!==1?"s":""} as a text file`);
+  flashButton($("#saveTxt"), "Saved ✓", `Saved ${lastChunks.length} message${plural(lastChunks.length)} as a text file`);
 });
 
 /* file input */
@@ -3399,7 +3402,7 @@ function updateProgress(){
     // at 140 the sensible move is usually to ask for the whole set again rather than a list
     const n = missingSnapshot.total - missingSnapshot.have;
     cm.textContent = `Copy what's missing (${n})`;
-    cm.setAttribute("aria-label", `Copy a message naming the ${n} part${n!==1?"s":""} still missing`);
+    cm.setAttribute("aria-label", `Copy a message naming the ${n} part${plural(n)} still missing`);
   }
   // Also disabled while a previous reveal is still in flight (revealing) — without this, editing the box
   // to a different complete message while a locked reveal awaits its ~1-2s PBKDF2 re-enabled the button
@@ -3431,7 +3434,7 @@ function updateProgress(){
     // ~size of the assembled payload: Base64 decodes to ¾ its length (a rough figure — a couple bytes
     // of padding — but enough to tell the user how big the incoming image is before they reveal it)
     const approx = fmtKB(payloadBytes(r));
-    p.append("Got all ", b(r.total), ` part${r.total>1?"s":""} (~${approx}). Ready to reveal.`);
+    p.append("Got all ", b(r.total), ` part${plural(r.total)} (~${approx}). Ready to reveal.`);
     // say it plainly when the set was only complete BECAUSE of the recovery parts — the user is about to
     // reveal an image assembled from data that never arrived, and that is worth knowing rather than hiding
     if(r.repaired){
@@ -3443,7 +3446,7 @@ function updateProgress(){
     } else if(r.parityHave){
       // recovery arrived and wasn't needed. Say so rather than leaving it invisible: the sender paid for
       // those messages, and knowing they went unused is what tells them the setting can come down.
-      p.append(` Includes ${r.parityHave} recovery part${r.parityHave!==1?"s":""}, not needed this time.`);
+      p.append(` Includes ${r.parityHave} recovery part${plural(r.parityHave)}, not needed this time.`);
     }
     // peek the header without decrypting: a locked message won't auto-reveal, so tell the user a
     // password is needed rather than leaving them to guess why nothing appeared
@@ -3626,7 +3629,7 @@ $("#copyMissing").addEventListener("click", async ()=>{
   // count implies and can reasonably conclude parts are being asked for twice — or resend parts that were
   // already rebuilt, which is the round trip this whole feature exists to avoid.
   const already = missingSnapshot.repaired
-    ? ` (${missingSnapshot.repaired} other${missingSnapshot.repaired!==1?"s":""} were already rebuilt from the recovery parts, so I don't need ${missingSnapshot.repaired!==1?"those":"that one"}.)`
+    ? ` (${missingSnapshot.repaired} other${plural(missingSnapshot.repaired)} were already rebuilt from the recovery parts, so I don't need ${missingSnapshot.repaired!==1?"those":"that one"}.)`
     : "";
   const msg = missingTrunc
     ? `Carrier: I'm missing more than ${missing.length} of the ${total} parts — starting with ${formatParts(missing)}. Easiest is to send the whole set again.${already}`
@@ -3792,7 +3795,7 @@ async function doReveal(){
     // use `now` (the re-validated reassembly), not the pre-await `r`: the winning payload is identical
     // (now.s === snapshot) but the session SET may have changed during the await, so r.multiSession /
     // r.total could be stale — a stray chunk added or removed mid-derive would mislabel the result.
-    const parts = `${now.total} part${now.total>1?"s":""}`;   // provenance: how many chunks rebuilt this image
+    const parts = `${now.total} part${plural(now.total)}`;   // provenance: how many chunks rebuilt this image
     const lockTag = (headerFlags(now.s) & FLAG_ENCRYPTED) ? " · 🔒 encrypted" : "";   // note the message travelled encrypted
     // an unlocked message that passed its CRC-32 is worth saying so: it's the difference between "this
     // rendered" and "these are byte-for-byte the sender's pixels". Encrypted messages already imply it
