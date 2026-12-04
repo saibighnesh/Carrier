@@ -179,6 +179,18 @@ t("ALLOWED_IMG whitelist guards against non-raster image types", () => {
   assert.ok(prefixUses.length >= 2, `drop and paste should both test startsWith(IMAGE_MIME_PREFIX), found ${prefixUses.length}`);
   assert.match(html, /IMAGE_EXT_RE\.test\(file\.name \|\| ""\)/, "the no-MIME fallback should test IMAGE_EXT_RE");
   assert.doesNotMatch(html, /\.startsWith\("image\/"\)/, "image checks must use IMAGE_MIME_PREFIX, not the bare \"image/\" string");
+  // the subtype-strip regex /^image\// removes exactly the prefix IMAGE_MIME_PREFIX names; pin they agree.
+  const prefix = /const IMAGE_MIME_PREFIX\s*=\s*"([^"]+)";/.exec(html)[1];
+  assert.equal(prefix, "image/", "IMAGE_MIME_PREFIX should be the image/ MIME prefix");
+  assert.match(html, /\.replace\(\/\^image\\\//, "the format label should strip the same image/ prefix with /^image\\//");
+  // the no-MIME fallback must recognize every type we already accept by MIME, or a dropped file with no
+  // type but an accepted extension would be rejected. Rebuild IMAGE_EXT_RE and test each ALLOWED_IMG subtype.
+  const reSrc = /const IMAGE_EXT_RE\s*=\s*\/([^\/]+(?:\\\/[^\/]*)*)\/([a-z]*);/.exec(html);
+  const extRe = new RegExp(reSrc[1], reSrc[2]);
+  for (const sub of ["webp", "jpeg", "png", "gif", "avif"]) {
+    assert.ok(extRe.test("x." + sub), `IMAGE_EXT_RE should match .${sub}, an ALLOWED_IMG type`);
+  }
+  assert.ok(extRe.test("x.jpg"), "IMAGE_EXT_RE should also match the .jpg spelling of jpeg");
 });
 
 t("recvVisible and sendVisible helpers reflect the hidden state of tabs", () => {
