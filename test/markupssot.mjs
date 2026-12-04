@@ -172,6 +172,25 @@ t("MSG_LIMITS maps chat app limits and matches select options in markup", () => 
 t("ALLOWED_IMG whitelist guards against non-raster image types", () => {
   assert.match(html, /const ALLOWED_IMG\s*=\s*new Set\(\["image\/webp","image\/jpeg","image\/png","image\/gif","image\/avif"\]\);/, "ALLOWED_IMG Set should define safe image mime types");
   assert.match(html, /if\(!ALLOWED_IMG\.has\(claimed\)\)\s*throw new Error\(/, "received image decode must check claimed mime against ALLOWED_IMG");
+  // the image MIME prefix and the no-MIME filename fallback regex are named, not inline literals.
+  assert.match(html, /const IMAGE_MIME_PREFIX\s*=\s*"image\/";/, "IMAGE_MIME_PREFIX should name the image/ MIME prefix");
+  assert.match(html, /const IMAGE_EXT_RE\s*=\s*\/\\\.\(jpe\?g\|png\|webp\|gif\|avif\|bmp\|heic\|heif\)\$\/i;/, "IMAGE_EXT_RE should name the raster-extension fallback regex");
+  const prefixUses = html.match(/\.startsWith\(IMAGE_MIME_PREFIX\)/g) || [];
+  assert.ok(prefixUses.length >= 2, `drop and paste should both test startsWith(IMAGE_MIME_PREFIX), found ${prefixUses.length}`);
+  assert.match(html, /IMAGE_EXT_RE\.test\(file\.name \|\| ""\)/, "the no-MIME fallback should test IMAGE_EXT_RE");
+  assert.doesNotMatch(html, /\.startsWith\("image\/"\)/, "image checks must use IMAGE_MIME_PREFIX, not the bare \"image/\" string");
+  // the subtype-strip regex /^image\// removes exactly the prefix IMAGE_MIME_PREFIX names; pin they agree.
+  const prefix = /const IMAGE_MIME_PREFIX\s*=\s*"([^"]+)";/.exec(html)[1];
+  assert.equal(prefix, "image/", "IMAGE_MIME_PREFIX should be the image/ MIME prefix");
+  assert.match(html, /\.replace\(\/\^image\\\//, "the format label should strip the same image/ prefix with /^image\\//");
+  // the no-MIME fallback must recognize every type we already accept by MIME, or a dropped file with no
+  // type but an accepted extension would be rejected. Rebuild IMAGE_EXT_RE and test each ALLOWED_IMG subtype.
+  const reSrc = /const IMAGE_EXT_RE\s*=\s*\/([^\/]+(?:\\\/[^\/]*)*)\/([a-z]*);/.exec(html);
+  const extRe = new RegExp(reSrc[1], reSrc[2]);
+  for (const sub of ["webp", "jpeg", "png", "gif", "avif"]) {
+    assert.ok(extRe.test("x." + sub), `IMAGE_EXT_RE should match .${sub}, an ALLOWED_IMG type`);
+  }
+  assert.ok(extRe.test("x.jpg"), "IMAGE_EXT_RE should also match the .jpg spelling of jpeg");
 });
 
 t("recvVisible and sendVisible helpers reflect the hidden state of tabs", () => {
