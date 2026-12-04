@@ -15,6 +15,7 @@ let lastChunks = [];
 const src = [
   "const CHUNK_PREVIEW = 280;",
   'const PREVIEW_ELLIPSIS = " …";',
+  "const truncPreview = c => c.length > CHUNK_PREVIEW ? c.slice(0, CHUNK_PREVIEW) + PREVIEW_ELLIPSIS : c;",
   "const lsGet = k => store.has(k) ? store.get(k) : null;",
   "const lsSet = (k,v) => store.set(k, String(v));",
   "const lsRemove = k => store.delete(k);",
