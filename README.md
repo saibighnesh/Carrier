@@ -251,7 +251,7 @@ The CRC-32 is **appended**, not prepended, so an older Carrier build reads `flag
 
 ### Browser support
 
-The binding requirements are `BigInt` (used by the Compact codec and Reed-Solomon recovery) and canvas WebP encoding (a browser that can't produce WebP falls back to JPEG automatically). In practice that means any evergreen browser works:
+The core send/receive flow needs only `crypto.getRandomValues` (for session ids) and canvas WebP encoding (a browser that can't produce WebP falls back to JPEG automatically); password locking additionally needs `crypto.subtle` in a secure context, noted below. In practice that means any evergreen browser works:
 
 | Browser | Minimum |
 |---------|---------|
