@@ -44,6 +44,11 @@ t("a parameter is dropped — \"image/jpeg;charset=binary\" -> \"JPEG\"", () => 
   assert.equal(imageSubtypeLabel("image/jpeg;charset=binary"), "JPEG");
 });
 
+t("a bare \"image/\" with no subtype yields an empty label, not a crash", () => {
+  // degenerate but not impossible input; the split path must survive it and produce "" like the falsy case
+  assert.equal(imageSubtypeLabel("image/"), "");
+});
+
 t("only the lowercase \"image/\" prefix is stripped — the type is case-sensitive by spec", () => {
   // MIME types are lowercase in practice (file.type / Blob.type are normalized), so the /^image\// strip
   // is deliberately case-sensitive; document that an upshouted prefix is NOT stripped.
