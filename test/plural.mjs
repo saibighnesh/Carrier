@@ -7,11 +7,12 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 const HTML = fileURLToPath(new URL("../index.html", import.meta.url));
 const html = readFileSync(HTML, "utf8");
-const def = /const plural\s*=\s*n\s*=>[^;]+;/.exec(html);
-assert.ok(def, "expected a plural helper in index.html");
-const src = def[0] + "\nglobalThis.__P = { plural };";
+const defs = [...html.matchAll(/const plural\s*=\s*\([^)]*\)\s*=>[^;]+;|const plural\s*=\s*[A-Za-z0-9_$]+\s*=>[^;]+;/g)];
+assert.equal(defs.length, 1, "expected exactly one plural helper definition in index.html");
+const src = defs[0][0] + "\nglobalThis.__P = { plural };";
 new Function(src)();
 const { plural } = globalThis.__P;
+assert.equal(typeof plural, "function", "the extracted plural should be a callable function");
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
