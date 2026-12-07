@@ -36,11 +36,14 @@ const parseTokens = (block, label) => {
   assert.ok(Object.keys(map).length >= 10, `${label}: expected the full token set, found ${Object.keys(map).length}`);
   return map;
 };
-const darkBlock = html.match(/:root\s*\{([^}]*)\}/);
-assert.ok(darkBlock, "could not find the :root dark token block");
+// Pick the bare :root{} block that actually carries the palette (the one defining --bg) rather than the
+// first :root{} the file happens to contain — so adding or reordering an unrelated :root rule can't make
+// this silently parse the wrong block.
+const darkBody = [...html.matchAll(/:root\s*\{([^}]*)\}/g)].map(m => m[1]).find(b => /--bg:/.test(b));
+assert.ok(darkBody, "could not find the :root dark token block (the one defining --bg)");
 const lightBlock = html.match(/:root\[data-theme="light"\]\s*\{([^}]*)\}/);
 assert.ok(lightBlock, "could not find the :root[data-theme=\"light\"] token block");
-const themes = { dark: parseTokens(darkBlock[1], "dark"), light: parseTokens(lightBlock[1], "light") };
+const themes = { dark: parseTokens(darkBody, "dark"), light: parseTokens(lightBlock[1], "light") };
 
 const AA = 4.5;   // WCAG AA for normal-size text
 // [foreground token, background token] pairs that render as text or as a legibility-critical highlight.
