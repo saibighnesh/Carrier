@@ -71,7 +71,9 @@
   .theme-toggle:hover{color:var(--ink);border-color:var(--ink)}
   .theme-toggle:active{transform:scale(.94)}
   .theme-toggle:focus-visible{outline:2px solid var(--send);outline-offset:2px}
-  .theme-ico{display:block;pointer-events:none}
+  /* force the sun/moon to render as monochrome TEXT glyphs, not platform colour emoji, so they match the
+     rest of the UI (the markup/JS also append U+FE0E as the belt-and-suspenders signal) */
+  .theme-ico{display:block;pointer-events:none;font-variant-emoji:text}
 
   .modes{display:flex;gap:6px;margin:22px 0 18px;background:var(--panel);
     border:1px solid var(--line);border-radius:var(--r);padding:5px}
@@ -305,7 +307,7 @@ var d=document.documentElement;d.setAttribute("data-theme",t);d.style.colorSchem
     <div class="brand">
       <h1 translate="no">Carrier</h1>
       <span class="tag">send a picture through a text-only chat</span>
-      <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme" title="Switch to light theme"><span class="theme-ico" aria-hidden="true">☀</span></button>
+      <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme" title="Switch to light theme"><span class="theme-ico" aria-hidden="true">&#x2600;&#xFE0E;</span></button>
     </div>
     <p class="lede">Turns an image into plain text you can paste into any messenger — even one that blocks photos, like in-flight chat. Add a password to lock it. Runs entirely on your device; nothing is uploaded.</p>
   </header>
@@ -4129,7 +4131,7 @@ function applyTheme(theme){
   const next = t === "light" ? "dark" : "light";
   themeToggle.setAttribute("aria-label", `Switch to ${next} theme`);
   themeToggle.title = `Switch to ${next} theme`;
-  themeToggle.querySelector(".theme-ico").textContent = next === "light" ? "☀" : "☾";
+  themeToggle.querySelector(".theme-ico").textContent = next === "light" ? "☀︎" : "☾︎";
 }
 // sync the button + metas to whatever the head script already stamped (a stored choice is authoritative)
 applyTheme(resolveTheme(lsGet(LS_THEME), window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches));
