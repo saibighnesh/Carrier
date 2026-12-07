@@ -72,12 +72,14 @@ await t("container constants are exported and sane", () => {
 // --- unpack: the entry gate ---
 
 await t("bad MAGIC is named, not decoded", async () => {
-  // valid base64, long enough to hold a payload, but the first four bytes aren't PXT1
-  const body = new Uint8Array(40).fill(7);
-  const b64 = container(0x55, body);                       // wrong flags are irrelevant; MAGIC fails first
-  const bad = bytesToB64(Uint8Array.from([0, 0, 0, 0, 2, ...body]));  // zeroed MAGIC
-  assert.notEqual(bad, b64);
-  await assert.rejects(() => unpack(bad, ""), /doesn't look like a Carrier message/i);
+  // Pack a real unlocked payload (which decodes cleanly), then zero ONLY its first byte so MAGIC no longer
+  // matches. The before/after contrast proves the rejection comes from the MAGIC gate specifically, not
+  // from some other malformation in a hand-built buffer.
+  const good = Uint8Array.from(atob(await pack(Uint8Array.from([1, 2, 3]), "image/webp", "")), c => c.charCodeAt(0));
+  await assert.doesNotReject(() => unpack(bytesToB64(good), ""), "the intact payload should decode");
+  const broken = good.slice();
+  broken[0] ^= 0xff;                                       // corrupt MAGIC[0] only; everything else is valid
+  await assert.rejects(() => unpack(bytesToB64(broken), ""), /doesn't look like a Carrier message/i);
 });
 
 await t("an encrypted payload with no password asks for one — before any length check", async () => {
