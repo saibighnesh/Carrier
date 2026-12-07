@@ -272,7 +272,7 @@ Password locking additionally needs a secure context (`https://` or a `file://` 
 - **Passphrase length** — both password fields cap at 128 characters and Carrier tells you when you hit it. The cap is deliberately fixed: raising it would mean a newer sender and an older receiver deriving different keys from the same passphrase
 - **Secure context** — password locking needs `crypto.subtle`, so open the file directly or serve it over `https://`. A saved file opened straight from disk (`file://`) counts as a secure context, so locking works fully offline; only a plain `http://` page disables the password fields (they say why) — unencrypted send and receive still work there
 - **Scope** — this is convenience privacy for everyday use, not a substitute for audited secure-messaging tools like Signal
-- **Accessibility** — built with full keyboard accessibility, explicit ARIA role mappings and live announcements, and high-contrast, theme-specific focus rings across all actions. Both the light and dark themes are verified to meet WCAG AA contrast, and the theme toggle is keyboard-operable and labelled by the action it performs
+- **Accessibility** — built with full keyboard accessibility, explicit ARIA role mappings and live announcements, and high-contrast, theme-specific focus rings across all actions. The theme toggle is keyboard-operable and labelled by the action it performs (the themes' AA contrast is covered under Features)
 
 ### Browser Privacy and Storage Isolation
 
