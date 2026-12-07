@@ -65,6 +65,7 @@ Save the single `index.html` file and it works offline — on a plane, on a trai
 - **Fully offline** — no network calls at all; save the single `index.html` once and it runs with no internet thereafter, on a plane or anywhere else
 - **Reassembly progress** — the receive side counts parts as they land (`3/7 parts` in the tab title), names exactly what's missing, and **Copy what's missing** writes the sender a ready-to-send list
 - **Accessible** — a skip-to-main-content link for keyboard users, keyboard navigable throughout, controls named by their visible labels, one coherent live-region announcement for the compression stats rather than three overlapping ones, and `Esc` to start over or clear from anywhere in the panel
+- **Light & dark themes** — a header toggle switches between them. With no explicit choice Carrier follows your operating system's preference (defaulting to dark); once you pick one it's remembered and overrides the OS. The theme is set before first paint so there's no flash, and the browser's `theme-color` follows the active theme. Every colour in both palettes is checked against WCAG AA contrast by an automated test, so a future retune can't silently drop a control below it
 - **Degrades honestly** — where the browser blocks a capability (clipboard, pop-ups, Web Crypto on a non-secure page) Carrier names it and points at the way through, instead of failing mutely or blaming the image
 
 ---
