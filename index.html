@@ -4141,10 +4141,11 @@ themeToggle.addEventListener("click", ()=>{
   lsSet(LS_THEME, next);   // an explicit click is a durable choice that then overrides the OS preference
   applyTheme(next);
 });
-// follow live OS theme changes, but only while the user hasn't made an explicit choice
+// follow live OS theme changes; resolveTheme keeps an explicit stored choice in charge
 if(window.matchMedia){
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", e=>{
-    if(!lsGet(LS_THEME)) applyTheme(e.matches ? "light" : "dark");
+    // same rule as first paint: an unrecognised stored value is no choice at all, so it mustn't block this
+    applyTheme(resolveTheme(lsGet(LS_THEME), e.matches));
   });
 }
 

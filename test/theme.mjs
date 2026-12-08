@@ -79,4 +79,9 @@ t("a theme change in another tab is followed via the storage event, re-resolved 
     "a storage listener keyed on LS_THEME should re-apply the resolved theme");
 });
 
+t("the live OS-change listener re-resolves through resolveTheme, not a bare stored-value check", () => {
+  assert.doesNotMatch(html, /if\(!lsGet\(LS_THEME\)\) applyTheme/, "a bare truthiness check lets an invalid stored value freeze the theme");
+  assert.match(html, /applyTheme\(resolveTheme\(lsGet\(LS_THEME\), e\.matches\)\)/, "OS changes should apply resolveTheme(stored, e.matches)");
+});
+
 console.log(`\n${pass} passed`);
