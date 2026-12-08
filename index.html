@@ -4143,10 +4143,13 @@ themeToggle.addEventListener("click", ()=>{
 });
 // follow live OS theme changes; resolveTheme keeps an explicit stored choice in charge
 if(window.matchMedia){
-  matchMedia("(prefers-color-scheme: light)").addEventListener("change", e=>{
-    // same rule as first paint: an unrecognised stored value is no choice at all, so it mustn't block this
-    applyTheme(resolveTheme(lsGet(LS_THEME), e.matches));
-  });
+  const osLight = matchMedia("(prefers-color-scheme: light)");
+  // same rule as first paint: an unrecognised stored value is no choice at all, so it mustn't block this
+  const onOsTheme = e => applyTheme(resolveTheme(lsGet(LS_THEME), e.matches));
+  // Safari < 14 only has the legacy addListener; calling a missing addEventListener would throw and abort
+  // everything after this point (tab restore, footer year/version)
+  if(osLight.addEventListener) osLight.addEventListener("change", onOsTheme);
+  else if(osLight.addListener) osLight.addListener(onOsTheme);
 }
 
 // keep every open Carrier tab on the same theme: a toggle in one tab writes LS_THEME, which fires a

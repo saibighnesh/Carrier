@@ -84,4 +84,10 @@ t("the live OS-change listener re-resolves through resolveTheme, not a bare stor
   assert.match(html, /applyTheme\(resolveTheme\(lsGet\(LS_THEME\), e\.matches\)\)/, "OS changes should apply resolveTheme(stored, e.matches)");
 });
 
+t("the OS-change listener feature-detects addEventListener and falls back to legacy addListener", () => {
+  assert.doesNotMatch(html, /matchMedia\([^)]*\)\.addEventListener\(/, "an unguarded MediaQueryList.addEventListener throws on Safari < 14");
+  assert.match(html, /if\(osLight\.addEventListener\) osLight\.addEventListener\("change", onOsTheme\);\s*else if\(osLight\.addListener\) osLight\.addListener\(onOsTheme\);/,
+    "expected a guarded addEventListener with an addListener fallback");
+});
+
 console.log(`\n${pass} passed`);
