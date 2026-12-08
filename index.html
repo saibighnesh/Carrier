@@ -4148,6 +4148,12 @@ if(window.matchMedia){
   });
 }
 
+// keep every open Carrier tab on the same theme: a toggle in one tab writes LS_THEME, which fires a
+// "storage" event in the others (never in the writer itself) — re-resolve from the new value there
+window.addEventListener("storage", e=>{
+  if(e.key === LS_THEME) applyTheme(resolveTheme(e.newValue, window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches));
+});
+
 /* restore the last-used mode (synthetic click → isTrusted false, so it won't steal focus or scroll) */
 if(lsGet(LS_MODE) === "recv") $("#tab-recv").click();
 

@@ -74,4 +74,9 @@ t("the high-contrast override is theme-scoped, not a bare :root (which would hit
   assert.match(html, /:root\[data-theme="light"\]\{--line:#9fb0c8/, "light should have its own high-contrast values");
 });
 
+t("a theme change in another tab is followed via the storage event, re-resolved through resolveTheme", () => {
+  assert.match(html, /addEventListener\("storage",\s*e\s*=>\s*\{\s*if\(e\.key === LS_THEME\) applyTheme\(resolveTheme\(e\.newValue/,
+    "a storage listener keyed on LS_THEME should re-apply the resolved theme");
+});
+
 console.log(`\n${pass} passed`);
