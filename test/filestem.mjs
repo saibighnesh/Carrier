@@ -1,5 +1,5 @@
 // fileStem(name) builds the stem of a saved .txt's file name from the source image's name. It must keep
-// names in any script (the ASCII-only \w it replaced turned "写真.png" into "_"), stay safe for every file
+// names in any script, combining marks included (the ASCII-only \w it replaced turned "写真.png" into "_"), stay safe for every file
 // system, honour the FILENAME_STEM_MAX cap without splitting a character, and fall back to FALLBACK_STEM.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -8,8 +8,8 @@ import assert from "node:assert/strict";
 const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
 const consts = /const FILENAME_STEM_MAX\s*=\s*\d+,\s*FALLBACK_STEM\s*=\s*"[^"]*";/.exec(html);
 assert.ok(consts, "expected FILENAME_STEM_MAX / FALLBACK_STEM in index.html");
-const start = html.indexOf("const fileStem = name =>");
-assert.ok(start > 0, "expected a fileStem definition in index.html");
+const start = html.indexOf("const STEM_UNSAFE_RE");
+assert.ok(start > 0 && html.indexOf("const fileStem = name =>") > start, "expected STEM_UNSAFE_RE then fileStem in index.html");
 const body = html.slice(start, html.indexOf("\n};", start) + 3);
 new Function(consts[0] + "\n" + body + "\nglobalThis.__FS = { fileStem, FILENAME_STEM_MAX, FALLBACK_STEM };")();
 const { fileStem, FILENAME_STEM_MAX, FALLBACK_STEM } = globalThis.__FS;
@@ -26,6 +26,16 @@ t("names in other scripts survive instead of collapsing to _", () => {
   assert.equal(fileStem("写真.png"), "写真");
   assert.equal(fileStem("Фото отпуск.jpg"), "Фото_отпуск");
   assert.equal(fileStem("café menu.png"), "café_menu");
+});
+
+t("combining marks stay attached to their letters", () => {
+  assert.equal(fileStem("हिन्दी.png"), "हिन्दी");            // Devanagari vowel signs and virama are \p{M}
+  assert.equal(fileStem("cafe\u0301.png"), "cafe\u0301");   // decomposed é, as macOS file names store it
+});
+
+t("no \\p{…} regex LITERAL anywhere: an old engine rejects it at parse time and loses the whole script", () => {
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join("\n");
+  assert.doesNotMatch(scripts, /\/[^/\n]*\\p\{[^/\n]*\/[a-z]*u/, "build property-escape patterns with new RegExp inside a try");
 });
 
 t("file-system-unsafe characters become a single _", () => {
