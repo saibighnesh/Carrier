@@ -3294,7 +3294,13 @@ const DROP_LABEL_DEFAULT = drop.getAttribute("aria-label");   // resting "Choose
 drop.addEventListener("click", ()=>fileInput.click());
 drop.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();fileInput.click();} });
 ["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
-["dragleave","drop","dragend"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+["dragleave","drop","dragend"].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault();
+  // moving onto the zone's own text (<strong>/<kbd>/<small>) fires dragleave on the zone too — still
+  // inside it, so keep the highlight rather than flicker it off until the next dragover
+  if(ev === "dragleave" && e.relatedTarget && drop.contains(e.relatedTarget)) return;
+  drop.classList.remove("over");
+}));
 drop.addEventListener("drop", async e=>{
   const files = e.dataTransfer.files, f = files[0];
   if(!f) return;
