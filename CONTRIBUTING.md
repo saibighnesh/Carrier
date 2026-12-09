@@ -36,6 +36,12 @@ node test/dense.mjs
 node test/pwscore.mjs
 ```
 
+Or pass name filters to the runner to run just the matching suites (a word that matches nothing exits non-zero):
+
+```bash
+npm test -- theme contrast   # runs theme.mjs and contrast.mjs
+```
+
 ## Commit Messages
 
 We follow [Conventional Commits](https://www.conventionalcommits.org/):
