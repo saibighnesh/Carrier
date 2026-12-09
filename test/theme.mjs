@@ -75,8 +75,8 @@ t("the high-contrast override is theme-scoped, not a bare :root (which would hit
 });
 
 t("a theme change in another tab is followed via the storage event, re-resolved through resolveTheme", () => {
-  assert.match(html, /addEventListener\("storage",\s*e\s*=>\s*\{\s*if\(e\.key === LS_THEME\) applyTheme\(resolveTheme\(e\.newValue/,
-    "a storage listener keyed on LS_THEME should re-apply the resolved theme");
+  assert.match(html, /addEventListener\("storage",\s*e\s*=>\s*\{\s*if\(e\.key === LS_THEME \|\| e\.key === null\) applyTheme\(resolveTheme\(lsGet\(LS_THEME\)/,
+    "a storage listener keyed on LS_THEME (or a clear(), key null) should re-apply the resolved theme");
 });
 
 t("the live OS-change listener re-resolves through resolveTheme, not a bare stored-value check", () => {
