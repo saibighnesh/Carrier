@@ -90,4 +90,13 @@ t("the OS-change listener feature-detects addEventListener and falls back to leg
     "expected a guarded addEventListener with an addListener fallback");
 });
 
+t("the head script sets the light theme-color before first paint, matching the light --bg", () => {
+  const bg = html.match(/:root\[data-theme="light"\]\{[^}]*--bg:(#[0-9a-f]{6})/i);
+  assert.ok(bg, "expected a light --bg token");
+  const head = html.match(/<script>\s*\/\* Set the theme before first paint[\s\S]*?<\/script>/);
+  assert.ok(head, "expected the pre-paint head script");
+  assert.match(head[0], /meta\[name="theme-color"\]/, "head script should update the theme-color meta");
+  assert.ok(head[0].includes(`"${bg[1]}"`), `head script's light theme-color should equal the light --bg ${bg[1]}`);
+});
+
 console.log(`\n${pass} passed`);

@@ -293,10 +293,13 @@
 <script>
 /* Set the theme before first paint so a light-theme visitor never sees a dark flash. Mirrors LS_THEME
    ("carrier_theme") and resolveTheme() in the main script below; kept tiny and standalone. The main script
-   re-applies this and wires the toggle. localStorage access can throw (storage disabled) — tolerate it. */
+   re-applies this and wires the toggle. It also sets the browser-chrome theme-color for light (#f3f6fb mirrors
+   the light --bg) so the address bar doesn't flash dark either; applyTheme() re-reads --bg afterwards.
+   localStorage access can throw (storage disabled) — tolerate it. */
 (function(){var t;try{t=localStorage.getItem("carrier_theme");}catch(e){}
 if(t!=="light"&&t!=="dark")t=(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";
-var d=document.documentElement;d.setAttribute("data-theme",t);d.style.colorScheme=t;})();
+var d=document.documentElement;d.setAttribute("data-theme",t);d.style.colorScheme=t;
+if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#f3f6fb");}})();
 </script>
 </head>
 <body>
