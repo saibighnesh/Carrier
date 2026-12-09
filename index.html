@@ -3295,7 +3295,15 @@ drop.addEventListener("click", ()=>fileInput.click());
 drop.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();fileInput.click();} });
 ["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
 ["dragleave","drop","dragend"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
-drop.addEventListener("drop", e=>{ const f=e.dataTransfer.files[0]; if(f) handleFile(f); });
+drop.addEventListener("drop", async e=>{
+  const files = e.dataTransfer.files, f = files[0];
+  if(!f) return;
+  await handleFile(f);
+  // one image per send: say which one was used rather than silently dropping the rest. Shown after the
+  // load, since handleFile clears the drop note first; skipped if this file didn't become the loaded image.
+  if(files.length > 1 && srcImage && srcImage._name === (f.name || "pasted image") && srcImage._bytes === f.size)
+    showDropErr(`Carrier sends one image at a time — using “${srcImage._name}”, the first of the ${files.length} you dropped.`);
+});
 fileInput.addEventListener("change", e=>{ const f=e.target.files[0]; if(f) handleFile(f); else clearDropErr(); });
 // paste an image directly (Ctrl/Cmd+V) while in Send mode
 document.addEventListener("paste", e=>{
