@@ -3237,6 +3237,19 @@ function cancelFlash(btn){
 // bounded no matter how long the original image's name was. FALLBACK_STEM is the stem used when there is
 // no usable source name, and again when sanitising leaves it empty — one default for both paths.
 const FILENAME_STEM_MAX = 40, FALLBACK_STEM = "carrier";
+// turn the source image's name into a safe stem for the saved .txt name. Letters, marks and digits from ANY
+// script survive (\p{L}\p{M}\p{N}, not ASCII-only \w, which turned "写真.png" into "_"); runs of anything else
+// become one "_", edge "_"/"." are trimmed so no hidden or ragged name is produced, and an empty result
+// falls back to FALLBACK_STEM. Array.from slices by code point, so the cap never splits a surrogate pair.
+// \p{M} keeps combining marks (Devanagari vowel signs, a decomposed "é") attached to their letters.
+// Built with new RegExp, not a literal: an engine without property escapes (Firefox < 78) would reject a
+// literal at PARSE time and lose the whole script — this way it just keeps the old ASCII-only naming.
+const STEM_UNSAFE_RE = (() => { try { return new RegExp("[^\\p{L}\\p{M}\\p{N}_.-]+", "gu"); } catch { return /[^\w.-]+/g; } })();
+const fileStem = name => {
+  const trim = t => t.replace(/^[_.]+|[_.]+$/g, "");
+  const s = trim(String(name || "").replace(/\.[^.]+$/, "").replace(STEM_UNSAFE_RE, "_"));
+  return trim(Array.from(s).slice(0, FILENAME_STEM_MAX).join("")) || FALLBACK_STEM;   // re-trim: the cap can end on "_"
+};
 // random hex suffix on a saved filename, to avoid clobbering another save made within the same second.
 // toString(HEX_RADIX) yields "0.xxxx…"; skip the "0." (2 chars) and take SAVE_SUFFIX_HEX_CHARS hex digits.
 const SAVE_SUFFIX_SKIP = 2, SAVE_SUFFIX_HEX_CHARS = 4;
@@ -3267,7 +3280,7 @@ $("#saveTxt").addEventListener("click", ()=>{
   if(lastTxtUrl) URL.revokeObjectURL(lastTxtUrl);
   const url = URL.createObjectURL(blob);
   lastTxtUrl = url;
-  const base = (srcImage && srcImage._name ? srcImage._name.replace(/\.[^.]+$/, "") : FALLBACK_STEM).replace(/[^\w.-]+/g, "_").slice(0, FILENAME_STEM_MAX) || FALLBACK_STEM;
+  const base = fileStem(srcImage && srcImage._name);
   const app = activeAppName("").toLowerCase().replace(/[^a-z0-9]+/g, "");   // record which app's per-message limit these chunks fit
   const appTag = app ? `-${app}` : "";
   // record the encoding in the name too. The header already explains it, but a folder listing doesn't
