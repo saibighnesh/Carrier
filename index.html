@@ -3769,7 +3769,7 @@ function loadTextFile(file){
     $("#inbox").value = text;
     clearTimeout(progDebounce); updateProgress();
     clearReveal();
-    rn.className = "note ok"; rn.textContent = `Loaded ${file.name}.`;
+    rn.className = "note ok"; rn.textContent = file.name ? `Loaded ${file.name}.` : "Loaded the text file.";   // some drag sources give no name
     maybeAutoReveal();   // complete + unlocked → reveal straight from the loaded file
   };
   reader.onerror = ()=>{ if(myToken === txtLoadToken){ rn.className = "note err"; rn.textContent = "Couldn't read that file."; } };
