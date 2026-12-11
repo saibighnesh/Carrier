@@ -1255,9 +1255,11 @@ t("save and recvAnother buttons register click handlers for post-reveal actions"
   assert.match(html, /\$\("#recvAnother"\)\.addEventListener\("click",\s*\(\)=>\{/, "recvAnother click listener should reset reception view");
 });
 
-t("rpass field and window keydown listeners provide keyboard shortcuts for reveal", () => {
-  assert.match(html, /\$\("#rpass"\)\.addEventListener\("keydown",\s*e=>\{\s*if\(e\.key==="Enter"\)\{\s*e\.preventDefault\(\);\s*doReveal\(\);\s*\}\s*\}\);/, "rpass Enter keydown listener should trigger doReveal");
-  assert.match(html, /document\.addEventListener\("keydown",\s*e=>\{\s*if\(e\.key==="Enter"&&\(e\.ctrlKey\|\|e\.metaKey\)&&recvVisible\(\)\)\{\s*e\.preventDefault\(\);\s*doReveal\(\);\s*\}\s*\}\);/, "Cmd/Ctrl+Enter shortcut should trigger doReveal");
+t("rpass field and window keydown listeners provide keyboard shortcuts for reveal, ignoring key auto-repeat", () => {
+  // a held key's repeats land mid-reveal and tripped the re-entrancy guard into a false "Still revealing" note,
+  // so each shortcut reveals only on a fresh press, while still preventDefault-ing every repeat
+  assert.match(html, /\$\("#rpass"\)\.addEventListener\("keydown",\s*e=>\{\s*if\(e\.key==="Enter"\)\{\s*e\.preventDefault\(\);\s*if\(!e\.repeat\) doReveal\(\);\s*\}\s*\}\);/, "rpass Enter keydown listener should trigger doReveal on a fresh press only");
+  assert.match(html, /document\.addEventListener\("keydown",\s*e=>\{\s*if\(e\.key==="Enter"&&\(e\.ctrlKey\|\|e\.metaKey\)&&recvVisible\(\)\)\{\s*e\.preventDefault\(\);\s*if\(!e\.repeat\) doReveal\(\);\s*\}\s*\}\);/, "Cmd/Ctrl+Enter shortcut should trigger doReveal on a fresh press only");
 });
 
 console.log(`\n${pass} passed`);

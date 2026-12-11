@@ -4033,9 +4033,12 @@ $("#recvAnother").addEventListener("click", ()=>{
 });
 $("#rpass").addEventListener("input", ()=>{ const n=$("#rNote"); if(n.classList.contains("err")){ n.className="note"; n.textContent=""; } });
 // call doReveal() directly (not #reveal.click()) so the shortcut still surfaces "Missing part N" /
-// "No Carrier message found" in #rNote even while the Reveal button is disabled for an incomplete box
-$("#rpass").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); doReveal(); } });
-document.addEventListener("keydown", e=>{ if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&recvVisible()){ e.preventDefault(); doReveal(); } });
+// "No Carrier message found" in #rNote even while the Reveal button is disabled for an incomplete box.
+// A held key auto-repeats: those repeats land mid-reveal (PBKDF2 is slow on purpose) and each one tripped
+// doReveal's re-entrancy guard into a false "Still revealing… try again" note — so only a fresh press counts.
+// preventDefault still runs on a repeat, so a held Enter can't type newlines or submit anything instead.
+$("#rpass").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); if(!e.repeat) doReveal(); } });
+document.addEventListener("keydown", e=>{ if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&recvVisible()){ e.preventDefault(); if(!e.repeat) doReveal(); } });
 // Esc clears Receive from anywhere in the panel, matching Send, where Esc starts over from anywhere.
 // It used to be bound to #inbox alone, so pressing it with focus on Reveal, the password, or a button did
 // nothing — the hint line promises "Esc clears the box" without saying "only while typing in it".
