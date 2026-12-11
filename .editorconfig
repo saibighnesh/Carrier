@@ -13,3 +13,7 @@ trim_trailing_whitespace = false
 
 [*.{yml,yaml}]
 indent_size = 2
+
+# The whole app is this one file — make its 2-space style explicit rather than implied by [*]
+[index.html]
+indent_size = 2
