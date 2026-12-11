@@ -3744,8 +3744,11 @@ function loadTextFile(file){
   if(!file) return;
   const myToken = ++txtLoadToken;
   const rn = $("#rNote");
-  // when the OS reports a type it must be text/*; when it reports none (extensionless files), require a .txt name
-  const looksText = file.type ? file.type.startsWith("text/") : /\.txt$/i.test(file.name);
+  // accept a text/* type OR a .txt name: some Android pickers, attachment downloads and Windows setups
+  // report a real .txt as application/octet-stream. A file with neither (no text/* type, no .txt name) is
+  // still refused, which is what tells a stray image or binary apart from a Carrier backup.
+  // A UX gate, not a security check — the content is still parsed as Carrier text and capped by TXT_MAX.
+  const looksText = (file.type || "").startsWith("text/") || /\.txt$/i.test(file.name || "");
   if(!looksText){
     rn.className = "note err"; rn.textContent = "That's not a text file — load the .txt you saved from Carrier.";
     return;
