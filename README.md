@@ -12,6 +12,8 @@ Carrier compresses an image, encodes it as plain text, and lets you paste it int
 **Everything runs in your browser. No servers. No uploads. No tracking.**  
 Save the single `index.html` file and it works offline — on a plane, on a train, anywhere.
 
+**Get it:** [download `index.html`](https://raw.githubusercontent.com/saibighnesh/Carrier/main/index.html) (right-click → *Save As*), or clone the repo. That one file *is* the whole app.
+
 ---
 
 ## Contents
