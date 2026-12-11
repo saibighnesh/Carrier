@@ -457,7 +457,7 @@ t("SID_LEN constant and chunkPrefixLen helper are defined", () => {
   assert.match(html, /b\.toString\(HEX_RADIX\)\.padStart\(HEX_PER_BYTE,'0'\)/, "sid hex rendering should use HEX_RADIX, not a bare 16");
   // HEX_RADIX converted two sites — the sid generator above and the save-suffix below. Guard the second
   // use too, and forbid a bare toString(16) anywhere so neither can revert independently.
-  assert.match(html, /Math\.random\(\)\.toString\(HEX_RADIX\)/, "the save-suffix hex rendering should use HEX_RADIX too");
+  assert.match(html, /b => b\.toString\(HEX_RADIX\)\.padStart\(HEX_PER_BYTE, "0"\)/, "the save-suffix hex rendering should use HEX_RADIX too");
   assert.doesNotMatch(html, /\.toString\(16\)/, "no hex rendering should hardcode the radix 16");
   // invariant: a byte is HEX_PER_BYTE digits in base HEX_RADIX, so HEX_RADIX ** HEX_PER_BYTE must equal one
   // byte's value range. Pin it so the two hex constants can't drift into an inconsistent pair.
@@ -568,10 +568,13 @@ t("the compression percent display cap is named and derived from PERCENT_SCALE",
   assert.ok(scale - 1 < scale, "the display cap must be strictly below PERCENT_SCALE so a full 100% can never print");
 });
 
-t("the saved-filename random suffix length is named", () => {
-  assert.match(html, /const SAVE_SUFFIX_SKIP\s*=\s*2,\s*SAVE_SUFFIX_HEX_CHARS\s*=\s*4;/, "the save-suffix skip and length should be named");
-  assert.match(html, /Math\.random\(\)\.toString\(HEX_RADIX\)\.slice\(SAVE_SUFFIX_SKIP, SAVE_SUFFIX_SKIP \+ SAVE_SUFFIX_HEX_CHARS\)/, "the random save suffix should slice by the named skip and length");
-  assert.doesNotMatch(html, /toString\(HEX_RADIX\)\.slice\(2,6\)/, "the save suffix must not hardcode slice(2,6)");
+t("the saved-filename random suffix length is named, and always that many hex digits", () => {
+  assert.match(html, /const SAVE_SUFFIX_HEX_CHARS\s*=\s*4;/, "the save-suffix length should be named");
+  // Math.random().toString(16).slice(...) came out short for values like 0.5 ("8") — bytes from crypto,
+  // each zero-padded to HEX_PER_BYTE digits, are always exactly SAVE_SUFFIX_HEX_CHARS long
+  assert.match(html, /new Uint8Array\(SAVE_SUFFIX_HEX_CHARS \/ HEX_PER_BYTE\)\),\s*b => b\.toString\(HEX_RADIX\)\.padStart\(HEX_PER_BYTE, "0"\)/, "saveSuffix should zero-pad crypto bytes");
+  assert.doesNotMatch(html, /Math\.random\(\)\.toString\(HEX_RADIX\)/, "the variable-length Math.random hex suffix must be gone");
+  assert.match(html, /const rand = saveSuffix\(\);/, "the image save should use saveSuffix()");
 });
 
 t("dense2CharCount, denseCharCount, and b64CharCount helpers are defined", () => {

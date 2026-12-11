@@ -3251,8 +3251,11 @@ const fileStem = name => {
   return trim(Array.from(s).slice(0, FILENAME_STEM_MAX).join("")) || FALLBACK_STEM;   // re-trim: the cap can end on "_"
 };
 // random hex suffix on a saved filename, to avoid clobbering another save made within the same second.
-// toString(HEX_RADIX) yields "0.xxxx…"; skip the "0." (2 chars) and take SAVE_SUFFIX_HEX_CHARS hex digits.
-const SAVE_SUFFIX_SKIP = 2, SAVE_SUFFIX_HEX_CHARS = 4;
+// Always exactly SAVE_SUFFIX_HEX_CHARS hex digits: a Math.random() hex string is short for values like 0.5
+// ("0.8"), so draw bytes from crypto, as the session id does, and zero-pad each one instead.
+const SAVE_SUFFIX_HEX_CHARS = 4;
+const saveSuffix = () => Array.from(crypto.getRandomValues(new Uint8Array(SAVE_SUFFIX_HEX_CHARS / HEX_PER_BYTE)),
+  b => b.toString(HEX_RADIX).padStart(HEX_PER_BYTE, "0")).join("");
 $("#saveTxt").addEventListener("click", ()=>{
   if(!lastChunks.length) return;
   // prepend a human-readable header so a saved backup is self-documenting. The Receive parser only
@@ -4012,7 +4015,7 @@ bindZoom("thumb", ()=>{
 $("#save").addEventListener("click", ()=>{
   if(!recovered) return;
   const ts = localStamp();   // local YYYY-MM-DD-HH-MM-SS, so the saved image sorts by the user's own clock
-  const rand = Math.random().toString(HEX_RADIX).slice(SAVE_SUFFIX_SKIP, SAVE_SUFFIX_SKIP + SAVE_SUFFIX_HEX_CHARS);   // avoid overwriting a prior save made within the same second
+  const rand = saveSuffix();   // avoid overwriting a prior save made within the same second
   const rimg = $("#rimg");
   const dims = (rimg.naturalWidth && rimg.naturalHeight) ? `-${rimg.naturalWidth}x${rimg.naturalHeight}` : "";   // record the pixel size in the filename
   downloadURL(recovered.url, `carrier-image-${ts}-${rand}${dims}.${recovered.ext}`);   // don't revoke — #rimg still uses this URL
