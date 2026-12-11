@@ -29,6 +29,11 @@ node_modules/
 *.swo
 *~
 
+# Build / test / tooling artifacts (none are committed — the app is a single file)
+/coverage/
+.cache/
+*.tmp
+
 # Local Claude config (not committed)
 CLAUDE.md
 .claude/
