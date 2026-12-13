@@ -34,7 +34,7 @@ The following are considered security issues for Carrier:
 - **Key derivation weakness** — PBKDF2 misconfiguration, weak salt, IV reuse
 - **XSS or code injection** — through crafted chunk data, filenames, or clipboard content
 - **Blob URL misuse** — leaking image data outside the page's origin
-- **CSP bypass** — circumventing the Content-Security-Policy header
+- **CSP bypass** — circumventing the Content-Security-Policy `<meta>` policy
 
 The following are **not** in scope:
 
