@@ -15,7 +15,7 @@ Carrier ships as a single self-contained `index.html`, with **no runtime depende
 
 2. **Open `index.html`** in any modern browser — that's it, the app is running.
 
-3. **Edit `src/`, not `index.html`.** The app's code lives in `src/app.js` (JavaScript) and `src/index.template.html` (HTML + CSS shell). `index.html` is a committed build artifact — run `npm run build` (`node build.mjs`) to regenerate it, and commit the result. `npm test` rebuilds automatically before running; `npm run build:check` fails if the committed `index.html` is out of sync with `src/`.
+3. **Edit `src/`, not `index.html`.** The app's JavaScript lives as ordered fragment files in `src/app/` (one per section, numbered `00..NN`, concatenated in order by the build) and `src/index.template.html` is the HTML + CSS shell. `index.html` is a committed build artifact — run `npm run build` (`node build.mjs`) to regenerate it, and commit the result. `npm test` rebuilds automatically before running; `npm run build:check` fails if the committed `index.html` is out of sync with `src/`.
 
 ## Running Tests
 
