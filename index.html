@@ -2138,13 +2138,13 @@ function ltEncode(bytes, k, count, firstSeed = 1){
   }
   return { drops, shardLen, k, byteLen: bytes.length };
 }
-// Peeling decoder. Returns the original bytes, or null if the droplets given don't span all k shards.
-function ltDecode(drops, k, shardLen, byteLen){
-  const cdf = ltSolitonCdf(k);
+// The belief-propagation ripple, shared by the rateless and systematic decoders. `work` is a list of
+// { nb:Set(shard indices), data:Uint8Array } — each caller builds nb however it resolves a droplet's
+// neighbours. Repeatedly solve any degree-1 droplet and substitute it out of the rest; returns the
+// original bytes once all k shards are solved, or null if the droplets given don't span them.
+function ltPeel(work, k, shardLen, byteLen){
   const sol = new Array(k).fill(null);
-  let solved = 0;
-  const work = drops.map(d => ({ nb: new Set(ltNeighbours(d.seed, k, cdf)), data: Uint8Array.from(d.data) }));
-  let progress = true;
+  let solved = 0, progress = true;
   while(progress && solved < k){
     progress = false;
     for(const w of work){
@@ -2165,6 +2165,40 @@ function ltDecode(drops, k, shardLen, byteLen){
   const out = new Uint8Array(k * shardLen);
   for(let i = 0; i < k; i++) out.set(sol[i], i * shardLen);
   return out.subarray(0, byteLen);
+}
+// Peeling decoder for the rateless droplets ltEncode mints.
+function ltDecode(drops, k, shardLen, byteLen){
+  const cdf = ltSolitonCdf(k);
+  const work = drops.map(d => ({ nb: new Set(ltNeighbours(d.seed, k, cdf)), data: Uint8Array.from(d.data) }));
+  return ltPeel(work, k, shardLen, byteLen);
+}
+
+// Systematic variant (issue #1013). The first k droplets each carry ONE source shard directly (a degree-1
+// droplet with seed = its shard index), so a clean or low-loss channel often hands the receiver the shards
+// outright — no peeling needed. Random droplets follow, with seeds past the systematic range, and repair
+// whatever was lost exactly as the rateless code does. Best of both: trivial on a good pipe, still rateless
+// on a bad one.
+function ltEncodeSystematic(bytes, k, count, firstSeed = k + 1){
+  const cdf = ltSolitonCdf(k);
+  const { shards, shardLen } = ltShards(bytes, k);
+  const drops = [];
+  for(let i = 0; i < k && drops.length < count; i++) drops.push({ seed: i, systematic: true, data: Uint8Array.from(shards[i]) });
+  for(let i = 0; drops.length < count; i++){
+    const seed = (firstSeed + i) >>> 0;
+    const data = new Uint8Array(shardLen);
+    for(const idx of ltNeighbours(seed, k, cdf)) for(let j = 0; j < shardLen; j++) data[j] ^= shards[idx][j];
+    drops.push({ seed, systematic: false, data });
+  }
+  return { drops, shardLen, k, byteLen: bytes.length };
+}
+// Decode a mix of systematic (degree-1, neighbour = its own seed) and rateless droplets.
+function ltDecodeSystematic(drops, k, shardLen, byteLen){
+  const cdf = ltSolitonCdf(k);
+  const work = drops.map(d => ({
+    nb: new Set(d.systematic ? [d.seed] : ltNeighbours(d.seed, k, cdf)),
+    data: Uint8Array.from(d.data)
+  }));
+  return ltPeel(work, k, shardLen, byteLen);
 }
 
 /* ---------- information-theoretic send planner ---------- */
