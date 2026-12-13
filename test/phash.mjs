@@ -84,12 +84,19 @@ t("phashParseHex rejects anything that isn't exactly 16 nibbles", () => {
   assert.equal(phashParseHex("g".repeat(16)), null, "non-hex chars are stripped, leaving too few");
 });
 
-t("phashVerdict classifies distance into match / close / differ", () => {
-  assert.equal(phashVerdict(0).kind, "match");
-  assert.equal(phashVerdict(1).kind, "close");
-  assert.equal(phashVerdict(10).kind, "close");
-  assert.equal(phashVerdict(11).kind, "differ");
-  assert.equal(phashVerdict(64).kind, "differ");
+t("phashVerdict classifies distance as identical / similar / different, and never claims verification", () => {
+  assert.equal(phashVerdict(0).kind, "identical");
+  assert.equal(phashVerdict(1).kind, "similar");
+  assert.equal(phashVerdict(10).kind, "similar");
+  assert.equal(phashVerdict(11).kind, "different");
+  assert.equal(phashVerdict(64).kind, "different");
+  // honesty guard: a perceptual hash must never OVERSTATE assurance (no "verified"/"tamper-proof"/etc.)
+  for (const d of [0, 5, 64]) {
+    const text = phashVerdict(d).text.toLowerCase();
+    assert.doesNotMatch(text, /\bverified\b|tamper-proof|\bauthenticated\b|\bguaranteed\b/,
+      `verdict text must not overstate assurance, got "${phashVerdict(d).text}"`);
+  }
+  assert.match(phashVerdict(0).text, /not cryptographic proof/, "the identical case must disclaim proof");
 });
 
 console.log(`\n${pass} passed`);

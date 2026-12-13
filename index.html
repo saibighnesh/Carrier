@@ -239,8 +239,10 @@
   .fp-compare label{display:block;font-size:12px;color:var(--faint);margin-bottom:4px}
   .fp-compare input{max-width:300px;margin:0 auto;text-align:center;font-family:var(--mono);letter-spacing:.08em}
   .fp-result{display:block;margin-top:6px;font-size:12.5px;color:var(--muted);min-height:1.2em}
-  .fp-result.ok{color:var(--ok)}
+  .fp-result.warn{color:var(--send)}
   .fp-result.bad{color:var(--danger)}
+  .fp-tag{display:inline-block;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:middle}
+  .fp-note{font-size:11.5px;color:var(--faint);margin:8px auto 0;max-width:380px;line-height:1.5}
   .linkbtn{background:none;border:0;padding:0 0 0 4px;color:var(--recv);font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;transition:color .15s,transform .1s,opacity .1s}
   .linkbtn:hover{color:var(--ink)}
   .linkbtn:active{transform:scale(.98);opacity:.85}
@@ -501,15 +503,16 @@ if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.
         <p class="note" id="rCaption" translate="no" style="text-align:center"></p>
         <div class="fp hidden" id="rFp">
           <p class="fp-line">
-            <span>Perceptual fingerprint</span>
-            <code id="rFpHash" translate="no" title="A 64-bit DCT perceptual hash of the image you received"></code>
-            <button type="button" class="btn fp-copy" id="rFpCopy" aria-label="Copy the perceptual fingerprint" title="Copy the fingerprint, to check it against the sender's">Copy</button>
+            <span>Perceptual fingerprint <span class="fp-tag">similarity hint, not a tamper check</span></span>
+            <code id="rFpHash" translate="no" title="A 64-bit DCT perceptual hash of the image you received — a similarity hint, not cryptographic proof"></code>
+            <button type="button" class="btn fp-copy" id="rFpCopy" aria-label="Copy the perceptual fingerprint" title="Copy the fingerprint to compare with the sender's">Copy</button>
           </p>
           <div class="fp-compare">
-            <label for="rFpExpect">Compare with the sender's (shared another way) to confirm it's the right picture:</label>
-            <input type="text" id="rFpExpect" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="paste the sender's fingerprint" aria-describedby="rFpResult" maxlength="40">
+            <label for="rFpExpect">Compare with the sender's perceptual fingerprint (shared another way):</label>
+            <input type="text" id="rFpExpect" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="paste the sender's fingerprint" aria-describedby="rFpResult rFpNote" maxlength="40">
             <span class="fp-result" id="rFpResult" role="status" aria-live="polite"></span>
           </div>
+          <p class="fp-note" id="rFpNote">A perceptual hash only measures whether two pictures <em>look</em> alike — it is not collision-resistant, so it cannot prove an image is untampered. For tamper-proof verification, send encrypted (authenticated by AES-GCM), or compare a value you trust over a separate channel.</p>
         </div>
         <div class="btnrow btnrow--spaced btnrow--centered">
           <button type="button" class="btn teal" id="save" aria-controls="result" aria-label="Download received image" title="Saves the recovered image to your device as a timestamped file">Download received image</button>
@@ -2564,14 +2567,17 @@ function phashParseHex(s){
   for(let i = 0; i < 8; i++) b[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
   return b;
 }
-// Turn a 0..64 perceptual distance into the badge verdict. 0 = byte-identical pixels; a small nonzero
-// distance means the sender's reference was a different ENCODING of the same picture (re-compression),
-// which is exactly what a perceptual hash is meant to tolerate; a large distance means a different image.
+// Turn a 0..64 perceptual distance into the badge verdict. IMPORTANT: a perceptual hash is a SIMILARITY
+// hint, not a cryptographic integrity check — it is not collision-resistant, so even a 0 distance is not
+// proof the image is untampered (two different pictures can share a fingerprint). So nothing here is shown
+// as "verified": an identical fingerprint is reported neutrally, and ANY nonzero distance is a caution, not
+// a success. For tamper-proof verification, an encrypted send is authenticated (GCM); otherwise compare a
+// value you trust out of band.
 const PHASH_SAME_MAX = 0, PHASH_CLOSE_MAX = 10;
 function phashVerdict(dist){
-  if(dist <= PHASH_SAME_MAX) return { kind: "match", text: "exact match — same image" };
-  if(dist <= PHASH_CLOSE_MAX) return { kind: "close", text: `likely the same image (${dist}/64 bits differ — re-encoding)` };
-  return { kind: "differ", text: `differs (${dist}/64 bits) — not the same picture` };
+  if(dist <= PHASH_SAME_MAX) return { kind: "identical", text: "identical perceptual fingerprint — a similarity hint, not cryptographic proof" };
+  if(dist <= PHASH_CLOSE_MAX) return { kind: "similar", text: `similar but NOT identical (${dist}/64 bits differ) — a perceptual hint, not a tamper check` };
+  return { kind: "different", text: `different picture (${dist}/64 bits differ)` };
 }
 
 /* ---------- Hilbert space-filling curve ---------- */
@@ -4282,9 +4288,11 @@ function compareFingerprint(){
   const want = phashParseHex(typed);
   if(!want){ res.textContent = "Enter the sender's 16-character fingerprint."; res.className = "fp-result"; return; }
   const v = phashVerdict(phashHamming(rFpBytes, want));
-  const mark = v.kind === "differ" ? "✗ " : v.kind === "match" ? "✓ " : "≈ ";
+  // no success/"verified" styling for a perceptual hash: identical is neutral, any difference is a caution.
+  const mark = { identical: "= ", similar: "≈ ", different: "✗ " }[v.kind];
+  const cls = { identical: "", similar: "warn", different: "bad" }[v.kind];
   res.textContent = mark + v.text + ".";
-  res.className = "fp-result " + (v.kind === "differ" ? "bad" : "ok");
+  res.className = "fp-result" + (cls ? " " + cls : "");
 }
 $("#rFpExpect").addEventListener("input", compareFingerprint);
 $("#rFpCopy").addEventListener("click", async ()=>{
