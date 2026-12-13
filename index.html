@@ -2464,6 +2464,24 @@ function golayDecode(word){
   const corrected = (word & 0x7FFFFF) ^ GOLAY_COSET[golaySyndrome(word)];
   return { codeword: corrected, msg: (corrected >>> GOLAY_R) & GOLAY_MSG_MASK, errors: golayWeight((word & 0x7FFFFF) ^ corrected) };
 }
+// Extended Golay [24,12,8] (issue #1017). The perfect [23,12] code has covering radius 3, so a weight-4
+// error aliases to a wrong codeword and is silently miscorrected. Appending one overall-parity bit raises
+// the minimum distance to 8: still corrects <= 3 errors, but now DETECTS a weight-4 pattern instead of
+// miscorrecting it. Layout is [ 23-bit Golay codeword | overall even-parity bit (LSB) ].
+function golayEncodeExt(msg){
+  const cw = golayEncode(msg);
+  return (cw << 1) | (golayWeight(cw) & 1);        // even overall parity in bit 0
+}
+// Decode 24 bits. The received overall parity equals the TOTAL error weight mod 2, which disambiguates
+// whether the 23-bit decoder's claimed error count is the whole story: if their parities disagree, one
+// extra bit (the parity bit) was flipped. total <= 3 is corrected; total == 4 is flagged uncorrectable.
+function golayDecodeExt(word){
+  const r23 = (word >>> 1) & 0x7FFFFF;
+  const totalParity = golayWeight(word & 0xFFFFFF) & 1;   // parity over all 24 received bits
+  const dec = golayDecode(r23);
+  const total = dec.errors + (((dec.errors & 1) !== totalParity) ? 1 : 0);
+  return { msg: dec.msg, errors: total, detected: total > 3 };
+}
 
 /* ---------- perceptual hash (DCT pHash) ---------- */
 // The CRC and GCM tag verify the BYTES are exact. This verifies the PICTURE is the right one — a 64-bit
