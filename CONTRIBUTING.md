@@ -4,7 +4,7 @@ Thanks for your interest in contributing to Carrier! This document covers the ba
 
 ## Getting Started
 
-Carrier is a single-file web app — there's no build step, no bundler, no `npm install`. The `package.json` declares no dependencies; it exists only to provide the `npm test` script (see [Running Tests](#running-tests)), so there's nothing to install.
+Carrier ships as a single self-contained `index.html`, with **no runtime dependencies and no `npm install`** — `package.json` declares no dependencies at all. `index.html` is assembled from `src/` by a zero-dependency Node build (no bundler to install).
 
 1. **Clone the repo**
 
@@ -15,7 +15,7 @@ Carrier is a single-file web app — there's no build step, no bundler, no `npm 
 
 2. **Open `index.html`** in any modern browser — that's it, the app is running.
 
-3. **Edit `index.html`** directly. All HTML, CSS, and JavaScript live in one file by design.
+3. **Edit `src/`, not `index.html`.** The app's code lives in `src/app.js` (JavaScript) and `src/index.template.html` (HTML + CSS shell). `index.html` is a committed build artifact — run `npm run build` (`node build.mjs`) to regenerate it, and commit the result. `npm test` rebuilds automatically before running; `npm run build:check` fails if the committed `index.html` is out of sync with `src/`.
 
 ## Running Tests
 
@@ -89,7 +89,7 @@ chore/short-description
 
 ## Continuous Integration
 
-Pushes and pull requests that touch `index.html`, `test/**`, or the workflow file run the test suite automatically on **Node 22** via GitHub Actions. Docs-only changes don't trigger a run, and pushing again before a run finishes cancels the superseded one. Make sure the check is green before merging. You can also launch the workflow on demand from the repository's **Actions** tab (`workflow_dispatch`).
+Pushes and pull requests that touch `index.html`, `src/**`, `build.mjs`, `test/**`, or the workflow file run the build-sync check (`node build.mjs --check`) and the test suite automatically on **Node 22** via GitHub Actions. Docs-only changes don't trigger a run, and pushing again before a run finishes cancels the superseded one. Make sure the check is green before merging. You can also launch the workflow on demand from the repository's **Actions** tab (`workflow_dispatch`).
 
 ## Code Style
 

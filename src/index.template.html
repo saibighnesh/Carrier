@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; manifest-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d1420">
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
+<meta name="description" content="Turn any image into plain text and send it through a chat that blocks photos. Optional AES-256-GCM encryption. Runs offline in your browser — no uploads, no servers.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="application-name" content="Carrier">
+<meta name="author" content="Sai Bighnesh">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<meta name="referrer" content="no-referrer">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Carrier">
+<meta property="og:title" content="Carrier — send images through text-only chats">
+<meta property="og:description" content="Turn any image into plain text and send it through a chat that blocks photos. Optional AES-256-GCM encryption. Runs offline in your browser — no uploads, no servers.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://github.com/saibighnesh/Carrier">
+<meta property="og:site_name" content="Carrier">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Carrier — send images through text-only chats">
+<meta name="twitter:description" content="Turn any image into plain text and send it through a chat that blocks photos. Optional AES-256-GCM encryption. Runs offline in your browser — no uploads, no servers.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📨</text></svg>">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAACnUlEQVR42u3cu1EDQRBFUSWARwBEoLxJjDTAxkNUz/TvGNfffXtqEFJJj7f3j29pSg8jCGgJaAloCWgBLQEtAS0BLQEtoCWgJaAloCWgJaAloCWgJaAloCWgBbQEtAS0BLQEtICWgJaAloCWgBbQEtAS0BLQEtACWgJaAloCWgJaQEtAS0BLQAtoQwhoCWgJaAloAS0BLQEtAS0BLaAloCWgJaAloAV0Zl+fz195UJ7NKNBgeyYjQUPteYwDrVoBDTTQG9/lgAXmkW/bgQMy0FqJeSxo70yc2xfoxBMa2PhdgU5+yQHvrkOiJej/PBiQX98L6MugoT6HGegk0GDHQwa6AGio4/cAOhn0qw8S5mf49kAfAL35tI68b6ALgd54WkffK9AFQW84rU/dH9BFQU8+rU/eE9DFQU86rW/cB9ANQE84rW9dO9CNQHc8rW9fL9DNQHc6rTOuEeimoCuf1pnXBXRj0BVP6+xrAXrIqNmndZW/FkAPGjULVaWXPkAPHPUWsIqv4YEeOuppbJ3+IQV60KjR8Kq/Dw70glGjEHb4UAfoRaNGfxOk4n0CvWzUiG9Rd/uoHegFo079qS2gF4868XfjgDbqqF8jAtqo479EAPTCUf8Cu+v1Aw000EADbXugZXugBbRRgQYaaKCBBhpo2wMtoI0qoo0KNNBAAw000LYHWkAbVUAbFWiggQYaaKBtD7SANqqANirQQANte6CBtj3QArr+Nad1P6CBBhpooIEGWkADLaAloCWgJaAFtAS0BLQEtAS0gJaAloCWgJaAFtAS0BLQEtAS0AJaAloCWgJaAlpAS0BLQEtAS0ALaAloCWgJaAloAS0BLQEtAC2gjSCgJaAloCWgBbQEtAS0BLQEtICWgJaAloCWgBbQEtAS0BLQEtDb0AycTIE5e5I42AAAAAElFTkSuQmCC">
+<link rel="manifest" href="data:application/manifest+json,{%22name%22:%22Carrier%22,%22short_name%22:%22Carrier%22,%22description%22:%22Turn any image into plain text and send it through a chat that blocks photos. Optional AES-256-GCM encryption. Runs offline in your browser — no uploads, no servers.%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22%230d1420%22,%22theme_color%22:%22%230d1420%22,%22icons%22:[{%22src%22:%22data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📨</text></svg>%22,%22sizes%22:%22any%22,%22type%22:%22image/svg+xml%22},{%22src%22:%22data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAAACnUlEQVR42u3cu1EDQRBFUSWARwBEoLxJjDTAxkNUz/TvGNfffXtqEFJJj7f3j29pSg8jCGgJaAloCWgBLQEtAS0BLQEtoCWgJaAloCWgJaAloCWgJaAloCWgBbQEtAS0BLQEtICWgJaAloCWgBbQEtAS0BLQEtACWgJaAloCWgJaQEtAS0BLQAtoQwhoCWgJaAloAS0BLQEtAS0BLaAloCWgJaAloAV0Zl+fz195UJ7NKNBgeyYjQUPteYwDrVoBDTTQG9/lgAXmkW/bgQMy0FqJeSxo70yc2xfoxBMa2PhdgU5+yQHvrkOiJej/PBiQX98L6MugoT6HGegk0GDHQwa6AGio4/cAOhn0qw8S5mf49kAfAL35tI68b6ALgd54WkffK9AFQW84rU/dH9BFQU8+rU/eE9DFQU86rW/cB9ANQE84rW9dO9CNQHc8rW9fL9DNQHc6rTOuEeimoCuf1pnXBXRj0BVP6+xrAXrIqNmndZW/FkAPGjULVaWXPkAPHPUWsIqv4YEeOuppbJ3+IQV60KjR8Kq/Dw70glGjEHb4UAfoRaNGfxOk4n0CvWzUiG9Rd/uoHegFo079qS2gF4868XfjgDbqqF8jAtqo479EAPTCUf8Cu+v1Aw000EADbXugZXugBbRRgQYaaKCBBhpo2wMtoI0qoo0KNNBAAw000LYHWkAbVUAbFWiggQYaaKBtD7SANqqANirQQANte6CBtj3QArr+Nad1P6CBBhpooIEGWkADLaAloCWgJaAFtAS0BLQEtAS0gJaAloCWgJaAFtAS0BLQEtAS0AJaAloCWgJaAlpAS0BLQEtAS0ALaAloCWgJaAloAS0BLQEtAC2gjSCgJaAloCWgBbQEtAS0BLQEtICWgJaAloCWgBbQEtAS0BLQEtDb0AycTIE5e5I42AAAAAElFTkSuQmCC%22,%22sizes%22:%22180x180%22,%22type%22:%22image/png%22}]}">
+<link rel="canonical" href="https://github.com/saibighnesh/Carrier">
+<title>Carrier — send images through text-only chats</title>
+<style>
+  :root{
+    color-scheme:dark; accent-color:var(--send);
+    --bg:#0d1420; --panel:#151f30;
+    --line:#26344c; --ink:#e7edf6; --muted:#8b9bb4; --faint:#7c8daa;   /* ≈5.4:1 on --bg — meets WCAG AA (old #5d6e8a was 3.56:1) */
+    --send:#e6a92e; --send-dim:#3a3013; --recv:#3fc0a0; --recv-dim:#10342c;
+    --danger:#e5614c; --ok:#3fc0a0;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --r:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  html{scroll-padding-top:16px}
+  body{
+    background:var(--bg); color:var(--ink); font-family:var(--sans);
+    line-height:1.55; -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+    padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(64px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+    overscroll-behavior:contain;
+  }
+  ::selection{background:var(--send);color:var(--bg)}
+  .recv ::selection{background:var(--recv);color:var(--bg)}
+  .brand h1,.brand .tag,.lede{text-rendering:optimizeLegibility}
+  .wrap{max-width:720px;margin:0 auto}
+  header{margin-bottom:22px}
+  .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .brand h1{
+    font-size:22px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;
+    margin:0;font-family:var(--mono)
+  }
+  .brand .tag{color:var(--muted);font-size:13px;text-wrap:balance}
+  .lede{color:var(--muted);font-size:13.5px;margin:10px 0 0;max-width:64ch;text-wrap:pretty}
+  /* theme toggle — a 44px icon button (matches the app's touch-target floor) that right-aligns on the
+     brand row and wraps beneath the title on a narrow screen */
+  .theme-toggle{margin-left:auto;align-self:center;flex:none;background:transparent;border:1px solid var(--line);
+    color:var(--muted);width:44px;height:44px;border-radius:8px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1;
+    touch-action:manipulation;transition:color .15s,border-color .15s,background .15s,transform .1s}
+  .theme-toggle:hover{color:var(--ink);border-color:var(--ink)}
+  .theme-toggle:active{transform:scale(.94)}
+  .theme-toggle:focus-visible{outline:2px solid var(--send);outline-offset:2px}
+  /* force the sun/moon to render as monochrome TEXT glyphs, not platform colour emoji, so they match the
+     rest of the UI (the markup/JS also append U+FE0E as the belt-and-suspenders signal) */
+  .theme-ico{display:block;pointer-events:none;font-variant-emoji:text}
+
+  .modes{display:flex;gap:6px;margin:22px 0 18px;background:var(--panel);
+    border:1px solid var(--line);border-radius:var(--r);padding:5px}
+  .modes button{
+    flex:1;background:transparent;border:0;color:var(--muted);
+    font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+    padding:10px;border-radius:7px;cursor:pointer;transition:.15s;touch-action:manipulation;-webkit-user-select:none;user-select:none;min-height:44px
+  }
+  .modes button:hover{color:var(--ink);background:rgba(255,255,255,.04)}
+  .modes button:active{transform:scale(.97)}
+  .modes button[aria-selected="true"][data-m="send"]{background:var(--send-dim);color:var(--send)}
+  .modes button[aria-selected="true"][data-m="recv"]{background:var(--recv-dim);color:var(--recv)}
+  .modes button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .modes button[data-m="send"]:focus-visible{outline-color:var(--send)}
+  .modes button[data-m="recv"]:focus-visible{outline-color:var(--recv)}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+    padding:18px;margin-bottom:14px;scroll-margin-top:16px}   /* leave breathing room when scrollIntoView lands on a panel */
+  .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--faint);margin:0 0 9px;display:block;-webkit-user-select:none;user-select:none}
+
+  .drop{
+    border:1.5px dashed var(--line);border-radius:var(--r);padding:26px 18px;text-align:center;
+    color:var(--muted);cursor:pointer;transition:.15s;background:var(--bg)
+  }
+  .drop:hover,.drop.over{border-color:var(--send);color:var(--ink)}
+  .drop:focus-visible{outline:2px solid var(--send);outline-offset:3px}
+  .drop:active{transform:scale(.995)}
+  #thumb:focus-visible,#rimg:focus-visible{outline:2px solid var(--send);outline-offset:2px}
+  #thumb:hover{border-color:var(--send)}
+  .recv #rimg:focus-visible{outline-color:var(--recv)}
+  #rimg:hover{border-color:var(--recv)}
+  .drop strong{color:var(--ink);font-weight:500}
+  .drop small{display:block;margin-top:6px;color:var(--faint);font-size:12px}
+  .drop kbd,.kbdhint kbd{font-family:var(--mono);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--muted);box-shadow:0 1px 0 var(--line);font-weight:500}
+  .drop kbd{font-size:11px;background:var(--panel);white-space:nowrap}
+
+  .preview{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:16px}
+  .preview img{width:160px;height:160px;border-radius:8px;border:1px solid var(--line);
+    background:#0008;object-fit:scale-down;cursor:zoom-in;transition:border-color .15s}
+  .controls{flex:1;min-width:min(240px,100%)}
+
+  .row{display:flex;align-items:center;gap:12px;margin:14px 0}
+  .row label{font-size:13px;color:var(--muted);min-width:74px}
+  input[type=range]{flex:1;accent-color:var(--send)}
+  input[type=range]:focus-visible{outline:2px solid var(--send);outline-offset:2px;border-radius:4px}
+  select,input[type=password],input[type=number],input[type=text],textarea{
+    background:var(--bg);color:var(--ink);border:1px solid var(--line);caret-color:var(--send);
+    border-radius:8px;padding:9px 11px;font-family:var(--sans);font-size:14px;width:100%;max-width:100%;transition:border-color .15s
+  }
+  select:hover{border-color:var(--faint)}
+  /* the native up/down spinner is drawn by the browser in light-mode colors regardless of the input's own
+     styling — no other numeric control here uses one (quality is a range slider), so dropping it entirely
+     is more consistent than trying to restyle a UA-drawn element to match the dark palette */
+  input[type=number]{appearance:textfield;-moz-appearance:textfield}
+  input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{
+    -webkit-appearance:none;margin:0
+  }
+  .recv select,.recv input,.recv textarea{caret-color:var(--recv)}
+  .pwwrap{position:relative}
+  .pwwrap input{padding-right:66px}
+  .pwtoggle{position:absolute;top:6px;right:6px;height:calc(100% - 12px);
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
+    background:transparent;border:1px solid var(--line);color:var(--muted);
+    padding:0 10px;border-radius:6px;cursor:pointer;touch-action:manipulation;transition:color .15s,border-color .15s,transform .1s}
+  .pwtoggle:hover{color:var(--ink);border-color:var(--ink)}
+  .pwtoggle:active{transform:scale(.96)}
+  .pwtoggle:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .recv .pwtoggle:focus-visible{outline-color:var(--recv)}
+  #send .pwtoggle:focus-visible{outline-color:var(--send)}
+  .pwmeter{display:flex;gap:4px;margin-top:9px}
+  .pwmeter span{flex:1;height:4px;border-radius:2px;background:var(--line);transition:background .2s}
+  .pwmeter.s1 span:nth-child(-n+1){background:var(--danger)}
+  .pwmeter.s2 span:nth-child(-n+2){background:var(--send)}
+  .pwmeter.s3 span:nth-child(-n+3){background:var(--send)}
+  .pwmeter.s4 span:nth-child(-n+4){background:var(--ok)}
+  .pwstrength{margin-top:6px;font-family:var(--mono);font-size:11px;letter-spacing:.04em}
+  textarea{font-family:var(--mono);font-size:12px;line-height:1.5;resize:vertical;min-height:120px;transition:border-color .15s}
+  input[type=password]:hover,input[type=number]:hover,input[type=text]:hover,textarea:hover{border-color:var(--faint)}
+  select:focus,input:focus,textarea:focus{outline:none;border-color:var(--send)}
+  .recv select:focus,.recv input:focus,.recv textarea:focus{border-color:var(--recv)}
+  select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--send);outline-offset:1px}
+  .recv select:focus-visible,.recv input:focus-visible,.recv textarea:focus-visible{outline-color:var(--recv)}
+  ::placeholder{color:var(--faint);opacity:1}
+
+  .btn{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+    background:transparent;border:1px solid var(--line);color:var(--ink);
+    padding:10px 14px;border-radius:8px;cursor:pointer;transition:.15s;touch-action:manipulation;
+    min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+  .btn:hover{border-color:var(--ink)}
+  .btn:active{transform:scale(.98)}
+  .btn.amber{border-color:var(--send);color:var(--send)}
+  .btn.amber:hover{background:var(--send-dim)}
+  .btn.amber:focus-visible{outline:2px solid var(--send);outline-offset:2px}
+  .btn.teal{border-color:var(--recv);color:var(--recv)}
+  .btn.teal:hover{background:var(--recv-dim)}
+  .btn.teal:focus-visible{outline:2px solid var(--recv);outline-offset:2px}
+  .btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn:disabled:hover{border-color:var(--line);background:transparent}   /* keep hover inert but still allow the title tooltip + not-allowed cursor to show */
+  .btn.preset{flex:1;min-width:0;padding-left:6px;padding-right:6px;white-space:nowrap;letter-spacing:.04em}
+  .btn.preset:active{transform:scale(.96)}
+  .btn.preset[aria-pressed="true"]{border-color:var(--send);color:var(--send);background:var(--send-dim)}
+  .btn.preset[aria-pressed="true"]:focus-visible{outline-color:var(--send)}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .btnrow.btnrow--below{margin-bottom:12px}
+  .btnrow.btnrow--spaced{margin-top:12px}
+  .btnrow--centered{justify-content:center}
+
+  .meter{margin:16px 0 4px}
+  .meter .track{height:8px;background:var(--bg);border:1px solid var(--line);
+    border-radius:6px;overflow:hidden}
+  .meter .fill{height:100%;background:var(--ok);width:0%;transition:width .25s,background .25s;border-radius:5px}
+  .meter.near .fill{background:var(--send)}
+  .meter.over .fill{background:var(--danger)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:14px}
+  .stat{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:default;min-width:0;transition:border-color .15s}
+  .stat:hover{border-color:var(--faint)}
+  .stat .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);-webkit-user-select:none;user-select:none}
+  .stat .v{font-size:18px;font-weight:500;margin-top:3px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .stat .v small{font-size:12px;color:var(--muted);font-weight:400;font-variant-numeric:normal}
+  #qval{font-family:var(--mono);font-size:12px;min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+
+  .chunks{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+  .chunk{background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden;transition:border-color .15s}
+  .chunk:hover{border-color:var(--faint)}
+  .chunk:focus-within{border-color:var(--send)}
+  /* output built at settings that are no longer on screen — dimmed, but still fully usable */
+  #outPanel.stale .chunks,#outPanel.stale .btnrow{opacity:.6}
+  /* a part that has gone out is dimmed and marked so a long send can be worked top-to-bottom without
+     losing the place; the checkmark carries the state for anyone who can't see the opacity/colour shift */
+  .chunk.sent{border-color:var(--ok)}
+  .chunk.sent .pill{color:var(--ok)}
+  .chunk.sent .data{opacity:.55}
+  .sentmark{font-family:var(--mono);font-size:11px;color:var(--ok);margin-left:8px}
+  .chunk .pill.pill--recovery{color:var(--recv)}   /* teal: not part of the image, but still must be sent */
+  .chunk .head{display:flex;align-items:center;justify-content:space-between;
+    padding:8px 12px;border-bottom:1px solid var(--line)}
+  .chunk .pill{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--send)}
+  .chunk .data{font-family:var(--mono);font-size:11px;color:var(--muted);
+    padding:10px 12px;max-height:78px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;user-select:all;cursor:copy}
+  .chunk .data:focus-visible{outline:2px solid var(--send);outline-offset:-2px}
+  .chunk .data,textarea{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .chunk .data::-webkit-scrollbar,textarea::-webkit-scrollbar{width:8px;height:8px}
+  .chunk .data::-webkit-scrollbar-thumb,textarea::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px}
+  .chunk .data::-webkit-scrollbar-track,textarea::-webkit-scrollbar-track{background:transparent}
+  .copyone{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+    background:transparent;border:1px solid var(--line);color:var(--muted);
+    padding:5px 9px;border-radius:6px;cursor:pointer;touch-action:manipulation;min-height:44px;display:inline-flex;align-items:center;justify-content:center;transition:.15s}
+  .copyone:hover{color:var(--ink);border-color:var(--ink)}
+  .copyone:active{transform:scale(.96)}
+  .copyone:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .recv .btn:focus-visible{outline-color:var(--recv)}
+  #send .btn:focus-visible{outline-color:var(--send)}
+
+  .note{font-size:12.5px;color:var(--muted);margin-top:12px;overflow-wrap:anywhere}
+  .kbdhint{color:var(--faint);font-size:11.5px;margin-top:8px}
+  /* receive-side perceptual-fingerprint badge */
+  .fp{margin-top:14px;text-align:center}
+  .fp-line{font-size:12.5px;color:var(--muted);margin:0 0 6px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+  .fp code{font-family:var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;letter-spacing:.08em;font-size:12.5px}
+  .fp-copy{padding:4px 10px;font-size:11px}
+  .fp-compare label{display:block;font-size:12px;color:var(--faint);margin-bottom:4px}
+  .fp-compare input{max-width:300px;margin:0 auto;text-align:center;font-family:var(--mono);letter-spacing:.08em}
+  .fp-result{display:block;margin-top:6px;font-size:12.5px;color:var(--muted);min-height:1.2em}
+  .fp-result.warn{color:var(--send)}
+  .fp-result.bad{color:var(--danger)}
+  .fp-tag{display:inline-block;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:middle}
+  .fp-note{font-size:11.5px;color:var(--faint);margin:8px auto 0;max-width:380px;line-height:1.5}
+  .linkbtn{background:none;border:0;padding:0 0 0 4px;color:var(--recv);font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;transition:color .15s,transform .1s,opacity .1s}
+  .linkbtn:hover{color:var(--ink)}
+  .linkbtn:active{transform:scale(.98);opacity:.85}
+  .linkbtn:focus-visible{outline:2px solid var(--recv);outline-offset:2px;border-radius:3px}
+  #send .linkbtn:focus-visible{outline-color:var(--send)}
+  .kbdhint kbd{font-size:10.5px;background:var(--bg)}
+  .note.warn{color:var(--send)}
+  .note.err{color:var(--danger)}
+  .note.ok{color:var(--ok)}
+  .hidden{display:none}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+  .skip-link{position:absolute;left:8px;top:-48px;background:var(--panel);color:var(--ink);padding:10px 16px;border-radius:var(--r);border:1px solid var(--line);z-index:1000;transition:top .15s,transform .1s;text-decoration:none;font:inherit}
+  .skip-link:focus{top:8px}
+  .skip-link:active{transform:scale(.98)}
+  .skip-link:focus-visible{outline:2px solid var(--send);outline-offset:2px}
+
+  .progress{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:10px;overflow-wrap:anywhere}
+  .progress b{color:var(--recv);font-variant-numeric:tabular-nums}
+  .progress.ok{color:var(--ok)}
+  .progress.warn{color:var(--send)}
+  .result{margin-top:16px;text-align:center}
+  .result img{max-width:100%;max-height:80vh;min-height:1px;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;transition:border-color .15s}
+
+  footer{color:var(--faint);font-size:11.5px;text-align:center;margin-top:30px;line-height:1.7}
+  footer code{font-family:var(--mono);color:var(--muted)}
+  a{color:var(--recv);text-underline-offset:3px;transition:color .15s}
+  a:hover{color:var(--ink)}
+  a:focus-visible{outline:2px solid var(--recv);outline-offset:2px;border-radius:2px}
+  /* Light theme. JS always stamps data-theme on <html> (an early inline script in <head> sets it before
+     first paint; the main script re-applies it and wires the toggle), so one attribute-scoped block is
+     enough — no media query here, and the :root defaults above stay the dark theme, untouched. Every value
+     is verified ≥ WCAG AA for its text/UI pairing by test/contrast.mjs. */
+  :root[data-theme="light"]{
+    color-scheme:light;
+    --bg:#f3f6fb; --panel:#ffffff;
+    --line:#cdd8e8; --ink:#17212f; --muted:#4c5c74; --faint:#5a6a82;
+    --send:#8f6200; --send-dim:#faf0da; --recv:#0e7a62; --recv-dim:#e4f4ef;
+    --danger:#b4281b; --ok:#0e7a62;
+  }
+  /* high-contrast: strengthen each theme's own tokens. Scoped by theme so a light-theme user with
+     prefers-contrast:more gets the light palette's stronger values, not the dark palette's overrides. */
+  @media (prefers-contrast: more){
+    :root:not([data-theme="light"]){--line:#4a5f80;--muted:#a9b8cf;--faint:#8496b3;--send:#f4bd4a;--recv:#57d6b6}
+    :root[data-theme="light"]{--line:#9fb0c8;--muted:#39485f;--faint:#44536b;--send:#7a5400;--recv:#0a6250}
+  }
+  @media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+  @media print{
+    .modes,.btn,.copyone,.drop,#lockPanel,#tunePanel{display:none}
+    .chunk .data{max-height:none;overflow:visible}
+    body{background:#fff;color:#000}
+    .panel,.chunk,.chunk .data,.stat{background:#fff;color:#000;border-color:#999}
+    .lbl,.stat .k,.stat .v,.chunk .pill,.note,.progress,.brand .tag,.lede{color:#000}
+    footer,footer code,footer a{color:#000}
+    .result img{border-color:#999}
+    #rCaption{color:#000}
+    .result .btnrow{display:none}
+  }
+</style>
+<script>
+/* Set the theme before first paint so a light-theme visitor never sees a dark flash. Mirrors LS_THEME
+   ("carrier_theme") and resolveTheme() in the main script below; kept tiny and standalone. The main script
+   re-applies this and wires the toggle. It also sets the browser-chrome theme-color for light (#f3f6fb mirrors
+   the light --bg) so the address bar doesn't flash dark either; applyTheme() re-reads --bg afterwards.
+   localStorage access can throw (storage disabled) — tolerate it. */
+(function(){var t;try{t=localStorage.getItem("carrier_theme");}catch(e){}
+if(t!=="light"&&t!=="dark")t=(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";
+var d=document.documentElement;d.setAttribute("data-theme",t);d.style.colorScheme=t;
+if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#f3f6fb");}})();
+</script>
+</head>
+<body>
+<a href="#modes" class="skip-link">Skip to main content</a>
+<main class="wrap">
+  <noscript><p role="alert" style="background:var(--danger);color:#fff;padding:12px 16px;border-radius:8px;margin:0 0 20px;font-size:13px">Carrier needs JavaScript to run. Enable it in your browser's site settings or preferences, then reload this page.</p></noscript>
+  <header role="banner" aria-label="Carrier">
+    <div class="brand">
+      <h1 translate="no">Carrier</h1>
+      <span class="tag">send a picture through a text-only chat</span>
+      <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light theme" title="Switch to light theme"><span class="theme-ico" aria-hidden="true">&#x2600;&#xFE0E;</span></button>
+    </div>
+    <p class="lede">Turns an image into plain text you can paste into any messenger — even one that blocks photos, like in-flight chat. Add a password to lock it. Runs entirely on your device; nothing is uploaded.</p>
+  </header>
+
+  <div class="modes" id="modes" role="tablist" aria-label="Mode" tabindex="-1">
+    <button type="button" id="tab-send" data-m="send" role="tab" aria-selected="true" aria-controls="send" aria-label="Send image" title="Encode and send an image" translate="no">Send →</button>
+    <button type="button" id="tab-recv" data-m="recv" role="tab" aria-selected="false" aria-controls="recv" aria-label="Receive message" title="Decode a received Carrier message" translate="no">← Receive</button>
+  </div>
+
+  <!-- ============ SEND ============ -->
+  <section id="send" role="tabpanel" aria-labelledby="tab-send">
+    <div class="panel" role="group" aria-labelledby="dropPanelLabel">
+      <span class="lbl" id="dropPanelLabel">1 · Pick an image</span>
+      <span id="dropHint" class="sr-only">Accepts JPG, PNG, WebP, GIF and AVIF. BMP, HEIC and HEIF can be chosen but only open if your browser can decode them.</span>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-controls="file" aria-errormessage="dropErr" aria-label="Choose an image" aria-describedby="dropHint dropErr" aria-keyshortcuts="Control+V Meta+V" title="Drop an image here, click to browse, or paste with Ctrl/Cmd+V">
+        <strong>Drop an image here</strong>, click to choose, or paste with <kbd>Ctrl/Cmd+V</kbd>
+        <small>JPG · PNG · WebP · GIF · AVIF — plus BMP/HEIC if your browser reads them — gets compressed to fit the text pipe</small>
+      </div>
+      <!-- extensions listed alongside image/*: accept filters the dialog by the SAME MIME mapping that
+           produces an empty File.type, so a file the OS can't map was greyed out in the picker and
+           handleFile's extension fallback never got to run. Extensions in accept match by name. -->
+      <input type="file" id="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp,.heic,.heif" class="hidden" aria-label="Choose an image file">
+      <p class="note err hidden" id="dropErr" role="alert"></p>
+    </div>
+
+    <div class="panel hidden" id="tunePanel" role="group" tabindex="-1" aria-labelledby="tunePanelLabel">
+      <span class="lbl" id="tunePanelLabel">2 · Squeeze to fit</span>
+      <div class="preview">
+        <img id="thumb" alt="Compressed preview" title="Live preview at the current quality and size — click to open full size in a new tab" draggable="false" loading="eager" decoding="async" width="160" height="160" tabindex="0" role="button" aria-label="Open the compressed preview full size in a new tab">
+        <div class="controls">
+          <div class="row">
+            <label for="quality">Quality</label>
+            <input type="range" id="quality" min="20" max="92" value="70" step="1" autocomplete="off" aria-describedby="qualityHint" title="Higher quality = sharper image but more text to send">
+            <span id="qualityHint" class="sr-only">Higher quality is sharper but sends more text.</span>
+            <output id="qval" for="quality" aria-hidden="true" translate="no" title="Current quality — higher is sharper but sends more text"></output>
+          </div>
+          <div class="row">
+            <label for="maxdim">Max size</label>
+            <select id="maxdim" autocomplete="off" aria-describedby="maxdimHint" title="Caps the longest edge in pixels — smaller means less text to send">
+              <option value="1280">1280 px</option>
+              <option value="1024">1024 px</option>
+              <option value="768" selected>768 px</option>
+              <option value="512">512 px</option>
+              <option value="384">384 px</option>
+              <option value="256">256 px</option>
+            </select>
+            <span id="maxdimHint" class="sr-only">Caps the longest edge in pixels. Smaller means less text to send.</span>
+          </div>
+          <div class="row">
+            <label for="chatLimit">Chat app</label>
+            <select id="chatLimit" autocomplete="off" aria-controls="chatLimitCustomRow" aria-describedby="chatLimitHint" title="Sets the per-message character limit for your chat app — smaller limits split into more parts">
+              <option value="60000">WhatsApp (60k)</option>
+              <option value="4096">Telegram (4k)</option>
+              <option value="4000">Slack (4k)</option>
+              <option value="2000">Discord (2k)</option>
+              <option value="160">SMS (160)</option>
+              <option value="custom">Custom…</option>
+            </select>
+            <span id="chatLimitHint" class="sr-only">Sets the per-message character limit for your chat app. Smaller limits split into more parts. Pick Custom for an app not in this list.</span>
+          </div>
+          <div class="row hidden" id="chatLimitCustomRow">
+            <label for="chatLimitCustom">Custom limit</label>
+            <input type="number" id="chatLimitCustom" min="20" max="200000" step="1" inputmode="numeric" autocomplete="off" aria-controls="chatLimitCustomErr" aria-errormessage="chatLimitCustomErr" aria-describedby="chatLimitCustomHint" placeholder="e.g. 8000" title="Characters per message for an app not in the list above — not saved between visits">
+            <span id="chatLimitCustomHint" class="sr-only">Characters per message for an app not in the list above. Not saved between visits — pick a listed app instead if you want this remembered.</span>
+          </div>
+          <p class="note warn hidden" id="chatLimitCustomErr" role="status"></p>
+          <div class="row">
+            <label for="compact">Compact</label>
+            <select id="compact" autocomplete="off" aria-controls="compactNote" aria-describedby="compactHint" title="Packs 14 bits into each character instead of Base64's 6 — less than half the text — but only where the app counts characters">
+              <option value="b64" selected>Off — universal</option>
+              <option value="dense">On — under half the text</option>
+            </select>
+            <span id="compactHint" class="sr-only">Halves the message count on apps that count characters. Both sides need a version of Carrier that understands it, and it makes SMS worse rather than better.</span>
+          </div>
+          <p class="note hidden" id="compactNote" style="margin-top:2px"></p>
+          <div class="row">
+            <label for="recovery">Recovery</label>
+            <select id="recovery" autocomplete="off" aria-controls="lossNote" aria-describedby="recoveryHint" title="Adds extra parts so the recipient can rebuild ones that go missing, without asking you to resend">
+              <option value="off" selected>Off</option>
+              <option value="auto">Auto (aim for 99% delivery)</option>
+              <option value="light">Light (+10%)</option>
+              <option value="strong">Strong (+25%)</option>
+            </select>
+            <span id="recoveryHint" class="sr-only">Adds extra parts so the recipient can rebuild missing ones without asking you to resend. Costs more messages.</span>
+          </div>
+          <p class="note hidden" id="lossNote" style="margin-top:2px"><span id="lossText"></span>
+            <button type="button" class="linkbtn" id="lossReset" aria-controls="lossNote planNote" aria-label="Reset measured loss history" title="Forget the measured loss history for this chat app and plan from the default assumption again">Reset</button></p>
+          <div class="btnrow" role="group" aria-label="Quality presets">
+            <button type="button" class="btn preset" data-q="45" data-d="512" aria-pressed="false" aria-label="Small preset — 512 pixels, quality 45, fewest messages" title="Small — 512 px, quality 45 · fewest messages">Small</button>
+            <button type="button" class="btn preset" data-q="70" data-d="768" aria-pressed="false" aria-label="Balanced preset — 768 pixels, quality 70" title="Balanced — 768 px, quality 70">Balanced</button>
+            <button type="button" class="btn preset" data-q="88" data-d="1024" aria-pressed="false" aria-label="Sharp preset — 1024 pixels, quality 88, more messages" title="Sharp — 1024 px, quality 88 · more messages">Sharp</button>
+          </div>
+          <div class="btnrow">
+            <button type="button" class="btn amber" id="autofit" aria-controls="quality maxdim meter fitNote" aria-label="Auto-fit image to 1 message" title="Searches quality and size settings to make the image fit in a single message"><span aria-hidden="true">⚡ </span>Auto-fit to 1 message</button>
+            <button type="button" class="btn" id="startOver" aria-controls="drop tunePanel lockPanel outPanel" aria-label="Start over and choose another image" aria-keyshortcuts="Escape" title="Clears the current image and returns to step 1 (Esc)">Start over</button>
+          </div>
+          <p class="note kbdhint" aria-hidden="true"><kbd>Esc</kbd> starts over</p>
+        </div>
+      </div>
+
+      <div class="meter" id="meter">
+        <div class="track" id="meterTrack" role="progressbar" aria-label="Message size" aria-roledescription="message size meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="How full one message is — over 100% splits into multiple parts"><div class="fill" id="meterFill"></div></div>
+      </div>
+      <!-- aria-live + aria-atomic sit on the whole .stats region, not on each .stat individually — refresh()
+           updates Compressed/As text/Messages together on every quality/size change, so one shared live
+           region reads them as a single coherent announcement ("Compressed 42 KB 800×600, As text 12,400
+           chars, Messages 1") instead of three overlapping, independently-interrupting announcements. -->
+      <div class="stats" role="region" aria-label="Compression statistics" aria-live="polite" aria-atomic="true">
+        <div class="stat"><div class="k" title="Original image pixel dimensions">Original</div><div class="v" id="origOut" translate="no">—</div></div>
+        <div class="stat"><div class="k" title="Compressed image size and pixel dimensions">Compressed</div><div class="v" id="sizeOut">—</div></div>
+        <div class="stat"><div class="k" title="Total characters of text to send">As text</div><div class="v" id="charOut">—</div></div>
+        <div class="stat"><div class="k" title="Number of chat messages needed">Messages</div><div class="v" id="msgOut" translate="no">—</div></div>
+      </div>
+      <p class="note" id="fitNote" role="status"></p>
+      <p class="note warn hidden" id="alphaNote" role="status"></p>
+      <p class="note hidden" id="planNote" role="status" title="An estimate, not a guarantee: the chance that enough parts arrive for the recipient to rebuild the whole image, based on how often parts have gone missing on this chat app before. It assumes parts are lost independently — a chat that drops a long run at once is harder than this figure suggests."></p>
+    </div>
+
+    <div class="panel hidden" id="lockPanel" role="group" tabindex="-1" aria-labelledby="lockPanelLabel">
+      <span class="lbl" id="lockPanelLabel">3 · Lock it (optional)</span>
+      <div class="pwwrap">
+        <input type="password" id="pass" placeholder="Password — leave blank to send unlocked" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" aria-label="Encryption password" enterkeyhint="done" aria-describedby="passHint passTrunc" maxlength="128">
+        <button type="button" class="pwtoggle" data-target="pass" aria-controls="pass" aria-pressed="false" aria-label="Show password" title="Show or hide the password">Show</button>
+      </div>
+      <div class="pwmeter hidden" id="pwMeter" aria-hidden="true" title="Passphrase strength — longer and more varied is stronger"><span></span><span></span><span></span><span></span></div>
+      <p class="note pwstrength hidden" id="pwStrength" role="status" aria-live="polite"></p>
+      <p class="note warn hidden" id="passTrunc" role="status"></p>
+      <p class="note" id="passHint" translate="no">If set, the receiver needs this exact password. Share it through a different channel than the text itself.</p>
+    </div>
+
+    <div class="panel hidden" id="outPanel" role="group" tabindex="-1" aria-labelledby="outPanelLabel">
+      <span class="lbl" id="outPanelLabel">4 · Copy &amp; paste into your chat<span id="encTag" translate="no" style="color:var(--ok)"></span></span>
+      <div class="btnrow btnrow--below">
+        <button type="button" class="btn amber" id="copyAll" aria-controls="chunks copyNote" aria-label="Copy all messages" aria-keyshortcuts="Control+Enter Meta+Enter" title="Copies all chunks separated by a blank line — paste the whole block into your chat">Copy all messages</button>
+        <button type="button" class="btn hidden" id="copyNext" aria-controls="chunks sendProg" aria-label="Copy next message" aria-keyshortcuts="Control+Enter Meta+Enter" title="Copies the next message you haven't copied yet and marks it off (Ctrl/Cmd+Enter)">Copy next message</button>
+        <button type="button" class="btn" id="saveTxt" aria-controls="chunks copyNote" aria-label="Save all messages as a text file" title="Downloads all messages as a .txt file — send it as an attachment or keep it as a backup">Save as .txt</button>
+        <button type="button" class="btn hidden" id="copyRest" aria-controls="chunks sendProg" aria-label="Copy remaining unsent messages" title="Copies every part you haven't sent yet, in one block">Copy remaining</button>
+        <button type="button" class="btn hidden" id="resetSent" aria-controls="chunks sendProg" aria-label="Reset sent part markers" title="Clears the sent marks and starts the send over from part 1">Reset marks</button>
+      </div>
+      <p class="note err hidden" id="copyNote" role="alert" style="margin:0 2px 10px"></p>
+      <p class="note warn hidden" id="staleNote" role="status" style="margin:0 2px 10px"></p>
+      <p class="note hidden" id="sendProg" role="status" aria-live="polite" aria-atomic="true" style="margin:0 2px 10px"></p>
+      <p class="note kbdhint" id="sendKbdHint" aria-hidden="true" style="margin-top:0"><kbd>Ctrl/Cmd</kbd>+<kbd>Enter</kbd> copies the next message</p>
+      <div class="chunks" id="chunks" role="list" translate="no"></div>
+      <p class="note warn hidden" id="chunksMore" role="note" aria-live="polite" style="margin:8px 2px 0"></p>
+    </div>
+  </section>
+
+  <!-- ============ RECEIVE ============ -->
+  <section id="recv" class="recv hidden" role="tabpanel" aria-labelledby="tab-recv">
+    <div class="panel" role="group" aria-labelledby="recvPanel1Label">
+      <span class="lbl" id="recvPanel1Label">1 · Paste what you received</span>
+      <textarea id="inbox" rows="7" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" translate="no" dir="ltr" enterkeyhint="enter" aria-label="Paste received Carrier messages here" aria-describedby="prog" aria-keyshortcuts="Escape" title="Paste every Carrier chunk you received (order doesn't matter), or drag a saved .txt onto this box" placeholder="Paste all received Carrier chunks here — order doesn't matter. Or drag a saved .txt onto this box."></textarea>
+      <div class="btnrow btnrow--spaced">
+        <button type="button" class="btn teal" id="pasteInbox" aria-controls="inbox prog rNote result" aria-label="Paste Carrier messages from clipboard" title="Reads your clipboard and drops the Carrier messages into the box above">Paste from clipboard</button>
+        <button type="button" class="btn" id="loadTxt" aria-controls="txtFile inbox prog rNote result" aria-label="Load a Carrier text file" title="Loads a saved Carrier .txt file into the box — or just drag the file onto the box">Load .txt file</button>
+        <button type="button" class="btn" id="clearInbox" aria-controls="inbox prog result" aria-label="Clear inbox messages" aria-keyshortcuts="Escape" title="Empties the box and clears any revealed image (Esc)">Clear</button>
+      </div>
+      <input type="file" id="txtFile" accept=".txt,text/plain" class="hidden" aria-label="Load a Carrier .txt file">
+      <p class="progress" id="prog" role="status" aria-atomic="true"></p>
+      <button type="button" class="btn hidden" id="copyMissing" aria-controls="inbox prog" aria-label="Copy missing parts list" style="margin-top:10px" title="Copies a short message naming the parts you're still missing, ready to send back to whoever sent the image">Copy what's missing</button>
+    </div>
+    <div class="panel" role="group" aria-labelledby="recvPanel2Label">
+      <span class="lbl" id="recvPanel2Label">2 · Password (if it's locked)</span>
+      <div class="pwwrap">
+        <input type="password" id="rpass" placeholder="Password (leave blank if message is unlocked)" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" aria-label="Decryption password" enterkeyhint="go" aria-describedby="rpassTrunc" maxlength="128">
+        <button type="button" class="pwtoggle" data-target="rpass" aria-controls="rpass" aria-pressed="false" aria-label="Show password" title="Show or hide the password">Show</button>
+      </div>
+      <p class="note warn hidden" id="rpassTrunc" role="status"></p>
+      <div class="btnrow btnrow--spaced">
+        <button type="button" class="btn teal" id="reveal" disabled aria-controls="result rNote" aria-label="Reveal image — decrypt the received image" aria-describedby="rNote" aria-keyshortcuts="Control+Enter Meta+Enter" title="Reassembles the pasted chunks and decrypts them (Ctrl/Cmd+Enter)">Reveal image</button>
+      </div>
+      <p class="note" id="rNote" role="status"></p>
+      <p class="note kbdhint" aria-hidden="true"><kbd>Enter</kbd> in the password or <kbd>Ctrl/Cmd</kbd>+<kbd>Enter</kbd> reveals · <kbd>Esc</kbd> clears the box</p>
+      <div class="result hidden" id="result" role="region" aria-label="Received image" aria-hidden="true">
+        <h2 class="sr-only">Received image</h2>
+        <img id="rimg" alt="Received image" loading="eager" decoding="async" draggable="false" title="Open full size in a new tab" tabindex="0" role="button" aria-label="Open the received image full size in a new tab">
+        <p class="note" id="rCaption" translate="no" style="text-align:center"></p>
+        <div class="fp hidden" id="rFp">
+          <p class="fp-line">
+            <span>Perceptual fingerprint <span class="fp-tag">similarity hint, not a tamper check</span></span>
+            <code id="rFpHash" translate="no" title="A 64-bit DCT perceptual hash of the image you received — a similarity hint, not cryptographic proof"></code>
+            <button type="button" class="btn fp-copy" id="rFpCopy" aria-label="Copy the perceptual fingerprint" title="Copy the fingerprint to compare with the sender's">Copy</button>
+          </p>
+          <div class="fp-compare">
+            <label for="rFpExpect">Compare with the sender's perceptual fingerprint (shared another way):</label>
+            <input type="text" id="rFpExpect" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="paste the sender's fingerprint" aria-describedby="rFpResult rFpNote" maxlength="40">
+            <span class="fp-result" id="rFpResult" role="status" aria-live="polite"></span>
+          </div>
+          <p class="fp-note" id="rFpNote">A perceptual hash only measures whether two pictures <em>look</em> alike — it is not collision-resistant, so it cannot prove an image is untampered. For tamper-proof verification, send encrypted (authenticated by AES-GCM), or compare a value you trust over a separate channel.</p>
+        </div>
+        <div class="btnrow btnrow--spaced btnrow--centered">
+          <button type="button" class="btn teal" id="save" aria-controls="result" aria-label="Download received image" title="Saves the recovered image to your device as a timestamped file">Download received image</button>
+          <button type="button" class="btn" id="recvAnother" aria-controls="inbox prog result" aria-label="Receive another image" title="Clears this image and empties the box, ready for the next one">Receive another</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<footer role="contentinfo" class="wrap">
+  Built offline with the browser's <code translate="no">Web Crypto</code> (AES-256-GCM + PBKDF2) and <code translate="no">canvas</code> compression.<br>
+  No servers, no tracking, no uploads. Save this file and it works on a plane. &copy; <span id="year">2026</span> Sai Bighnesh &mdash;
+  <a href="https://github.com/saibighnesh/Carrier" target="_blank" rel="noopener noreferrer" aria-label="Carrier source code on GitHub (opens in new tab)" title="View the Carrier source on GitHub (opens in a new tab)">source on GitHub</a>,
+  <a href="https://github.com/saibighnesh/Carrier/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" aria-label="MIT license (opens in new tab)" title="Read the MIT license (opens in a new tab)">MIT licensed</a>,
+  <a href="https://github.com/saibighnesh/Carrier/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" aria-label="Security policy (opens in new tab)" title="Read the security policy (opens in a new tab)">security policy</a>,
+  <a href="https://github.com/saibighnesh/Carrier/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" aria-label="Contributing guidelines (opens in new tab)" title="Read the contributing guidelines (opens in a new tab)">contributing guidelines</a>
+  &mdash; <span id="appVersion" aria-label="Wire format version" title="Both sides of a send need a Carrier build that understands the same wire format — check this if recovery or Compact isn't working for one of you">v1.0</span>
+</footer>
+
+<script>__CARRIER_APP_JS__</script>
+</body>
+</html>

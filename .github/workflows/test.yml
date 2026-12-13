@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['index.html', 'test/**', '.github/workflows/test.yml']
+    paths: ['index.html', 'src/**', 'build.mjs', 'test/**', '.github/workflows/test.yml']
   pull_request:
     branches: [main]
-    paths: ['index.html', 'test/**', '.github/workflows/test.yml']
+    paths: ['index.html', 'src/**', 'build.mjs', 'test/**', '.github/workflows/test.yml']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -27,5 +27,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: '.nvmrc'
+      - name: Check index.html is in sync with src/
+        run: node build.mjs --check
       - name: Run test suite
         run: node test/run.mjs

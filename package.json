@@ -31,6 +31,9 @@
     "url": "https://github.com/saibighnesh/Carrier/issues"
   },
   "scripts": {
+    "build": "node build.mjs",
+    "build:check": "node build.mjs --check",
+    "pretest": "node build.mjs",
     "test": "node test/run.mjs"
   },
   "engines": {
