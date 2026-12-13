@@ -1,24 +1,31 @@
 // Carrier build — assembles the shipped single-file app from src/ into index.html.
 //
-// Phase 1 of the build pipeline: a zero-dependency assembler, deliberately. It inlines src/app.js into
-// src/index.template.html at the __CARRIER_APP_JS__ marker and writes index.html verbatim — no bundling,
-// no transform, no minify yet — so the committed artifact stays byte-for-byte what it was before the
-// split, and the eval-based test suites (which slice index.html by section markers) keep passing. Later
-// phases introduce esbuild to bundle real ES modules and minify; the shipped artifact stays one
-// self-contained, offline, file://-runnable index.html with zero RUNTIME dependencies.
+// A zero-dependency assembler, deliberately. The app's JavaScript lives as ordered fragment files under
+// src/app/ (one per /* ---------- section ---------- */ of the original monolith); build.mjs concatenates
+// them IN FILENAME ORDER, inlines the result into src/index.template.html at the __CARRIER_APP_JS__
+// marker, and writes index.html verbatim — no bundling, no transform, no minify. Concatenation (not an ES
+// module bundler) is the right fit: Carrier's code is one shared top-level scope whose functions call each
+// other freely, so splitting into fragments gives navigable source while the built output stays byte-for-
+// byte what it was — the eval-based test suites that slice index.html by section markers keep passing, and
+// there are no runtime dependencies. The fragment files are plain numbered slices; keep their 00..NN order.
 //
 // Usage:
 //   node build.mjs          assemble and write index.html
 //   node build.mjs --check  assemble in memory and fail if it differs from the committed index.html
 //     (CI/guard: proves index.html was not hand-edited out of step with src/)
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const MARK = "__CARRIER_APP_JS__";
 
 const template = readFileSync(root + "src/index.template.html", "utf8");
-const appJs = readFileSync(root + "src/app.js", "utf8");
+
+// Concatenate src/app/*.js in filename order (zero-padded numeric prefixes = section order).
+const appDir = root + "src/app/";
+const fragments = readdirSync(appDir).filter(f => f.endsWith(".js")).sort();
+if (!fragments.length) throw new Error("no fragment files in src/app/");
+const appJs = fragments.map(f => readFileSync(appDir + f, "utf8")).join("");
 
 const marks = template.split(MARK).length - 1;
 if (marks !== 1) throw new Error(`template must contain exactly one ${MARK}, found ${marks}`);

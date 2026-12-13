@@ -302,7 +302,7 @@ npm run build            # or: node build.mjs — assemble src/ → index.html
 npm run build:check      # fail if the committed index.html is out of sync with src/
 ```
 
-**Edit `src/`, not `index.html`** — `src/app.js` is the application script and `src/index.template.html` is the HTML/CSS shell; `index.html` is a committed build artifact (do not hand-edit it). This keeps the shipped app a single self-contained, offline, `file://`-runnable file while the source stays split for maintainability. The wire format (chunking, encryption, Reed-Solomon recovery, Compact encoding) is covered by a plain-Node test suite in `test/`:
+**Edit `src/`, not `index.html`** — the JavaScript lives as ordered fragment files in `src/app/` (one per section, numbered `00..NN`) that the build concatenates in order, and `src/index.template.html` is the HTML/CSS shell; `index.html` is a committed build artifact (do not hand-edit it). This keeps the shipped app a single self-contained, offline, `file://`-runnable file while the source stays split for maintainability. The wire format (chunking, encryption, Reed-Solomon recovery, Compact encoding) is covered by a plain-Node test suite in `test/`:
 
 ```bash
 npm test                 # rebuilds index.html (pretest), then runs the whole suite
