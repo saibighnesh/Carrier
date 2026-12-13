@@ -2465,6 +2465,53 @@ function golayDecode(word){
   return { codeword: corrected, msg: (corrected >>> GOLAY_R) & GOLAY_MSG_MASK, errors: golayWeight((word & 0x7FFFFF) ^ corrected) };
 }
 
+/* ---------- perceptual hash (DCT pHash) ---------- */
+// The CRC and GCM tag verify the BYTES are exact. This verifies the PICTURE is the right one — a 64-bit
+// perceptual fingerprint that is nearly invariant to the things lossy re-encoding changes (overall
+// brightness, uniform contrast, small quality shifts) but moves sharply when the actual image content
+// differs. It is the classic DCT pHash: take a 32x32 grayscale, run a 2-D discrete cosine transform, keep
+// the top-left 8x8 low-frequency block, threshold each coefficient against the block's median (excluding
+// the DC term, which is just brightness), and pack the 64 above/below bits. Similarity is then the Hamming
+// distance between two fingerprints. Pure numeric transform over a matrix, additive — the grayscale matrix
+// is produced from the canvas by the UI; everything here is DOM-free and exact.
+const PHASH_DIM = 32, PHASH_LOW = 8;
+// 1-D DCT-II of a numeric vector.
+function dct1d(vec){
+  const N = vec.length, out = new Float64Array(N);
+  for(let k = 0; k < N; k++){
+    let s = 0;
+    for(let n = 0; n < N; n++) s += vec[n] * Math.cos(Math.PI / N * (n + 0.5) * k);
+    out[k] = s;
+  }
+  return out;
+}
+// Separable 2-D DCT-II: transform every row, then every column.
+function dct2d(matrix){
+  const N = matrix.length;
+  const rows = matrix.map(r => dct1d(Array.from(r)));
+  const out = Array.from({ length: N }, () => new Float64Array(N));
+  const col = new Float64Array(N);
+  for(let c = 0; c < N; c++){
+    for(let r = 0; r < N; r++) col[r] = rows[r][c];
+    const dc = dct1d(col);
+    for(let r = 0; r < N; r++) out[r][c] = dc[r];
+  }
+  return out;
+}
+// 64-bit perceptual hash of a PHASH_DIM x PHASH_DIM numeric (grayscale) matrix, as a Uint8Array(8).
+function phash(matrix){
+  const D = dct2d(matrix);
+  const vals = [];
+  for(let y = 0; y < PHASH_LOW; y++) for(let x = 0; x < PHASH_LOW; x++) vals.push(D[y][x]);
+  const sorted = vals.slice(1).sort((a, b) => a - b);          // drop the DC term before taking the median
+  const med = sorted[sorted.length >> 1];
+  const out = new Uint8Array(8);
+  for(let i = 1; i < 64; i++) if(vals[i] > med) out[i >> 3] |= 1 << (7 - (i & 7));   // bit 0 (DC) stays 0 by convention
+  return out;
+}
+// Perceptual distance: number of differing bits (0 = identical fingerprint, 64 = maximally different).
+const phashHamming = (a, b) => { let d = 0; for(let i = 0; i < a.length; i++){ let x = a[i] ^ b[i]; while(x){ d += x & 1; x >>= 1; } } return d; };
+
 /* ---------- SEND ui ---------- */
 const prefersReducedMotion = ()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const scrollBehavior = ()=>prefersReducedMotion() ? "auto" : "smooth";
