@@ -3136,6 +3136,9 @@ $("#copyNext").addEventListener("click", async ()=>{
 // then, and silently re-copying part 1 would undo the user's place.
 document.addEventListener("keydown", e=>{
   if(e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+  // ignore OS key auto-repeat: holding the combo would otherwise fire Copy-next on every repeat,
+  // racing through the parts and spamming clipboard writes — the same guard the reveal shortcut uses
+  if(e.repeat) return;
   if(sendHidden() || !lastChunks.length) return;
   // a single-message payload has no "next" — Copy all is the same action, and it gives real feedback
   const btn = lastChunks.length === 1 ? $("#copyAll") : $("#copyNext");
