@@ -55,7 +55,7 @@ Save the single `index.html` file and it works offline — on a plane, on a trai
 
 ## Features
 
-- **Single file** — one `index.html`, zero dependencies, no build step. The footer shows which version you're running, and a saved `.txt` stamps its own — the fact that settles "which one of us is out of date" in one glance instead of a guess
+- **Single file** — one self-contained `index.html`, zero runtime dependencies, nothing to install to run it (just open it). The footer shows which version you're running, and a saved `.txt` stamps its own — the fact that settles "which one of us is out of date" in one glance instead of a guess
 - **Compact encoding** — optionally packs 14 bits into each character (drawn from a CJK symbol alphabet) instead of Base64's 6 (2.33× denser), cutting the message count to 43% on apps that count characters. Off by default; both sides need a Carrier that understands it
 - **Smart compression** — auto-resizes and re-encodes (WebP → JPEG fallback) to hit a target size, starting from sensible defaults (quality 70, 768px max dimension) you can override
 - **Auto-fit** — one click finds the best quality/dimension combo to land in a single message
@@ -295,16 +295,23 @@ Found a vulnerability? See [SECURITY.md](SECURITY.md) for how to report it respo
 
 ## Development
 
-No build step for the app itself, and nothing to install — `package.json` declares no dependencies and exists only for the `npm test` script. The wire format (chunking, encryption, Reed-Solomon recovery, Compact encoding) is covered by a plain-Node test suite in `test/`:
+Nothing to install — `package.json` declares **no dependencies** (not even dev ones), and the build is plain Node. The shipped `index.html` is assembled from `src/` by a zero-dependency step:
 
 ```bash
-npm test                 # or: node test/run.mjs — the whole suite
+npm run build            # or: node build.mjs — assemble src/ → index.html
+npm run build:check      # fail if the committed index.html is out of sync with src/
+```
+
+**Edit `src/`, not `index.html`** — `src/app.js` is the application script and `src/index.template.html` is the HTML/CSS shell; `index.html` is a committed build artifact (do not hand-edit it). This keeps the shipped app a single self-contained, offline, `file://`-runnable file while the source stays split for maintainability. The wire format (chunking, encryption, Reed-Solomon recovery, Compact encoding) is covered by a plain-Node test suite in `test/`:
+
+```bash
+npm test                 # rebuilds index.html (pretest), then runs the whole suite
 node test/dense.mjs      # run a single suite while iterating on one area
 ```
 
 Each `test/*.mjs` file is a standalone script (plain `node:assert`, no framework), so you can run any one of them directly by path. Requires **Node 18+** (the suite is ESM and uses `node:`-prefixed built-ins). CI runs Node 22, pinned in [`.nvmrc`](.nvmrc) — run `nvm use` to match it locally.
 
-`node test/run.mjs` runs every other `test/*.mjs` suite (it skips itself) and exits non-zero on any failure. CI runs the same command automatically on pushes/PRs that touch `index.html`, `test/**`, or the workflow file itself (`.github/workflows/test.yml`); docs-only changes don't trigger a run, and pushing again before a run finishes cancels the superseded one instead of queuing both to completion.
+`node test/run.mjs` runs every other `test/*.mjs` suite (it skips itself) and exits non-zero on any failure. CI first runs `node build.mjs --check` (to prove `index.html` is in sync with `src/`), then the suite, automatically on pushes/PRs that touch `index.html`, `src/**`, `build.mjs`, `test/**`, or the workflow file itself (`.github/workflows/test.yml`); docs-only changes don't trigger a run, and pushing again before a run finishes cancels the superseded one instead of queuing both to completion.
 
 The GitHub Actions used in CI are pinned by commit SHA (bumped manually when upstream releases). The workflow can also be run on demand from the repository's **Actions** tab (`workflow_dispatch`).
 
