@@ -120,7 +120,7 @@
   .row label{font-size:13px;color:var(--muted);min-width:74px}
   input[type=range]{flex:1;accent-color:var(--send)}
   input[type=range]:focus-visible{outline:2px solid var(--send);outline-offset:2px;border-radius:4px}
-  select,input[type=password],input[type=number],textarea{
+  select,input[type=password],input[type=number],input[type=text],textarea{
     background:var(--bg);color:var(--ink);border:1px solid var(--line);caret-color:var(--send);
     border-radius:8px;padding:9px 11px;font-family:var(--sans);font-size:14px;width:100%;max-width:100%;transition:border-color .15s
   }
@@ -152,7 +152,7 @@
   .pwmeter.s4 span:nth-child(-n+4){background:var(--ok)}
   .pwstrength{margin-top:6px;font-family:var(--mono);font-size:11px;letter-spacing:.04em}
   textarea{font-family:var(--mono);font-size:12px;line-height:1.5;resize:vertical;min-height:120px;transition:border-color .15s}
-  input[type=password]:hover,input[type=number]:hover,textarea:hover{border-color:var(--faint)}
+  input[type=password]:hover,input[type=number]:hover,input[type=text]:hover,textarea:hover{border-color:var(--faint)}
   select:focus,input:focus,textarea:focus{outline:none;border-color:var(--send)}
   .recv select:focus,.recv input:focus,.recv textarea:focus{border-color:var(--recv)}
   select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--send);outline-offset:1px}
@@ -231,6 +231,18 @@
 
   .note{font-size:12.5px;color:var(--muted);margin-top:12px;overflow-wrap:anywhere}
   .kbdhint{color:var(--faint);font-size:11.5px;margin-top:8px}
+  /* receive-side perceptual-fingerprint badge */
+  .fp{margin-top:14px;text-align:center}
+  .fp-line{font-size:12.5px;color:var(--muted);margin:0 0 6px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+  .fp code{font-family:var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;letter-spacing:.08em;font-size:12.5px}
+  .fp-copy{padding:4px 10px;font-size:11px}
+  .fp-compare label{display:block;font-size:12px;color:var(--faint);margin-bottom:4px}
+  .fp-compare input{max-width:300px;margin:0 auto;text-align:center;font-family:var(--mono);letter-spacing:.08em}
+  .fp-result{display:block;margin-top:6px;font-size:12.5px;color:var(--muted);min-height:1.2em}
+  .fp-result.warn{color:var(--send)}
+  .fp-result.bad{color:var(--danger)}
+  .fp-tag{display:inline-block;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:middle}
+  .fp-note{font-size:11.5px;color:var(--faint);margin:8px auto 0;max-width:380px;line-height:1.5}
   .linkbtn{background:none;border:0;padding:0 0 0 4px;color:var(--recv);font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;transition:color .15s,transform .1s,opacity .1s}
   .linkbtn:hover{color:var(--ink)}
   .linkbtn:active{transform:scale(.98);opacity:.85}
@@ -489,6 +501,19 @@ if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.
         <h2 class="sr-only">Received image</h2>
         <img id="rimg" alt="Received image" loading="eager" decoding="async" draggable="false" title="Open full size in a new tab" tabindex="0" role="button" aria-label="Open the received image full size in a new tab">
         <p class="note" id="rCaption" translate="no" style="text-align:center"></p>
+        <div class="fp hidden" id="rFp">
+          <p class="fp-line">
+            <span>Perceptual fingerprint <span class="fp-tag">similarity hint, not a tamper check</span></span>
+            <code id="rFpHash" translate="no" title="A 64-bit DCT perceptual hash of the image you received — a similarity hint, not cryptographic proof"></code>
+            <button type="button" class="btn fp-copy" id="rFpCopy" aria-label="Copy the perceptual fingerprint" title="Copy the fingerprint to compare with the sender's">Copy</button>
+          </p>
+          <div class="fp-compare">
+            <label for="rFpExpect">Compare with the sender's perceptual fingerprint (shared another way):</label>
+            <input type="text" id="rFpExpect" inputmode="latin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="paste the sender's fingerprint" aria-describedby="rFpResult rFpNote" maxlength="40">
+            <span class="fp-result" id="rFpResult" role="status" aria-live="polite"></span>
+          </div>
+          <p class="fp-note" id="rFpNote">A perceptual hash only measures whether two pictures <em>look</em> alike — it is not collision-resistant, so it cannot prove an image is untampered. For tamper-proof verification, send encrypted (authenticated by AES-GCM), or compare a value you trust over a separate channel.</p>
+        </div>
         <div class="btnrow btnrow--spaced btnrow--centered">
           <button type="button" class="btn teal" id="save" aria-controls="result" aria-label="Download received image" title="Saves the recovered image to your device as a timestamped file">Download received image</button>
           <button type="button" class="btn" id="recvAnother" aria-controls="inbox prog result" aria-label="Receive another image" title="Clears this image and empties the box, ready for the next one">Receive another</button>
@@ -2530,6 +2555,31 @@ function phash(matrix){
 // Perceptual distance: number of differing bits (0 = identical fingerprint, 64 = maximally different).
 const phashHamming = (a, b) => { let d = 0; for(let i = 0; i < a.length; i++){ let x = a[i] ^ b[i]; while(x){ d += x & 1; x >>= 1; } } return d; };
 
+// Presentation helpers for the receive-side fingerprint badge (kept pure so they're testable; the DOM
+// glue that feeds them a canvas lives in the receive UI). A fingerprint prints as 16 hex characters.
+const phashHex = bytes => Array.from(bytes, b => b.toString(HEX_RADIX).padStart(HEX_PER_BYTE, "0")).join("");
+const phashGroupHex = hex => hex.replace(/(.{4})/g, "$1 ").trim();          // "a3f2 9c01 b7d4 5e88"
+// Parse a user-entered fingerprint (any spacing/case, hex only) back to 8 bytes, or null if it isn't 16 nibbles.
+function phashParseHex(s){
+  const h = (String(s).match(/[0-9a-fA-F]/g) || []).join("").toLowerCase();
+  if(h.length !== 16) return null;
+  const b = new Uint8Array(8);
+  for(let i = 0; i < 8; i++) b[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
+  return b;
+}
+// Turn a 0..64 perceptual distance into the badge verdict. IMPORTANT: a perceptual hash is a SIMILARITY
+// hint, not a cryptographic integrity check — it is not collision-resistant, so even a 0 distance is not
+// proof the image is untampered (two different pictures can share a fingerprint). So nothing here is shown
+// as "verified": an identical fingerprint is reported neutrally, and ANY nonzero distance is a caution, not
+// a success. For tamper-proof verification, an encrypted send is authenticated (GCM); otherwise compare a
+// value you trust out of band.
+const PHASH_SAME_MAX = 0, PHASH_CLOSE_MAX = 10;
+function phashVerdict(dist){
+  if(dist <= PHASH_SAME_MAX) return { kind: "identical", text: "identical perceptual fingerprint — a similarity hint, not cryptographic proof" };
+  if(dist <= PHASH_CLOSE_MAX) return { kind: "similar", text: `similar but NOT identical (${dist}/64 bits differ) — a perceptual hint, not a tamper check` };
+  return { kind: "different", text: `different picture (${dist}/64 bits differ)` };
+}
+
 /* ---------- Hilbert space-filling curve ---------- */
 // A Hilbert curve threads every cell of a 2^order x 2^order grid in an order where steps ADJACENT along
 // the curve are ADJACENT in the plane — a linearization of 2D space that preserves locality far better than
@@ -4184,6 +4234,7 @@ function clearReveal(){
   if(recovered){ URL.revokeObjectURL(recovered.url); recovered = null; }
   hideResult();
   resetReceivedImage();
+  hideFingerprint();   // drop the perceptual-fingerprint badge and any typed comparison
   if(recvVisible()) document.title = RECV_TITLE;   // drop the "✓ received" title once the image is torn down
 }
 // full reset of the receive panel: drop any revealed image, empty the inbox + password, hide the result
@@ -4196,6 +4247,62 @@ function resetReceive(){
   $("#rpass").value=""; maskPassword("rpass"); pwTruncNote("rpass", "rpassTrunc");
   $("#inbox").focus();
 }
+
+/* ---------- received-image perceptual fingerprint (badge) ---------- */
+// Wires the pHash codec into the receive flow. After an image reveals, draw it small, hash it, and show a
+// short perceptual fingerprint the receiver can match against the sender's (obtained out of band). There is
+// NO wire-format change: the fingerprint is computed from the received pixels, never carried in the payload
+// (a payload-borne hash would travel with the bytes and so could never disagree — useless, like the CRC).
+let rFpBytes = null;   // the current received image's fingerprint, for the compare box
+function imageGray32(imgEl){
+  const D = PHASH_DIM;
+  const cv = document.createElement("canvas"); cv.width = cv.height = D;
+  const cx = cv.getContext("2d", { willReadFrequently: true });
+  if(!cx) throw new Error("2D canvas unavailable");
+  cx.drawImage(imgEl, 0, 0, D, D);                      // scale the received image down to 32x32
+  const px = cx.getImageData(0, 0, D, D).data;
+  const m = [];
+  for(let y = 0; y < D; y++){ const row = []; for(let x = 0; x < D; x++){ const i = (y * D + x) * 4; row.push(0.299 * px[i] + 0.587 * px[i+1] + 0.114 * px[i+2]); } m.push(row); }
+  return m;
+}
+function showFingerprint(imgEl){
+  try{
+    rFpBytes = phash(imageGray32(imgEl));
+    const hex = phashHex(rFpBytes);
+    const el = $("#rFpHash"); el.textContent = phashGroupHex(hex); el.dataset.hex = hex;
+    $("#rFp").classList.remove("hidden");
+    compareFingerprint();                               // re-evaluate if the sender's value was already typed
+  }catch(e){ hideFingerprint(); }                       // canvas/getImageData blocked — badge is non-critical
+}
+function hideFingerprint(){
+  rFpBytes = null;
+  const fp = $("#rFp"); if(!fp) return;
+  fp.classList.add("hidden");
+  $("#rFpExpect").value = "";
+  const res = $("#rFpResult"); res.textContent = ""; res.className = "fp-result";
+}
+function compareFingerprint(){
+  const res = $("#rFpResult");
+  const typed = $("#rFpExpect").value.trim();
+  if(!rFpBytes || !typed){ res.textContent = ""; res.className = "fp-result"; return; }
+  const want = phashParseHex(typed);
+  if(!want){ res.textContent = "Enter the sender's 16-character fingerprint."; res.className = "fp-result"; return; }
+  const v = phashVerdict(phashHamming(rFpBytes, want));
+  // no success/"verified" styling for a perceptual hash: identical is neutral, any difference is a caution.
+  const mark = { identical: "= ", similar: "≈ ", different: "✗ " }[v.kind];
+  const cls = { identical: "", similar: "warn", different: "bad" }[v.kind];
+  res.textContent = mark + v.text + ".";
+  res.className = "fp-result" + (cls ? " " + cls : "");
+}
+$("#rFpExpect").addEventListener("input", compareFingerprint);
+$("#rFpCopy").addEventListener("click", async ()=>{
+  const hex = $("#rFpHash").dataset.hex || "";
+  if(!hex) return;
+  const btn = $("#rFpCopy");
+  try{ await writeToClipboard(hex); flashButton(btn, "Copied ✓", "Fingerprint copied", COPY_ONE_REVERT_MS); }
+  catch{ flashButton(btn, "Copy failed", "Copy to clipboard failed", COPY_ONE_REVERT_MS); }
+});
+
 $("#pasteInbox").addEventListener("click", async ()=>{
   try{
     const text = (await navigator.clipboard.readText()).trim();
@@ -4417,6 +4524,7 @@ async function doReveal(){
       rimg.setAttribute("aria-label", `Received image, ${fmtKB(img.length)}, ${resolvedMime}, ${dims}, ${parts}${lockTag ? ", encrypted" : ""}${FULLSIZE_HINT}`);
       $("#rCaption").textContent = `${fmtKB(img.length)} · ${resolvedMime} · ${dims} · ${parts}${lockTag}${intactTag}`;
       $("#result").setAttribute("aria-label", `Received image · ${fmtKB(img.length)} · ${resolvedMime} · ${dims} · ${parts}${lockTag}${intactTag}`);
+      showFingerprint(rimg);   // perceptual fingerprint of the received pixels, for out-of-band comparison
     };
     rimg.src = url;
     rimg.alt = `Received image (${fmtKB(img.length)}, ${resolvedMime})`;
