@@ -7,10 +7,11 @@ import assert from "node:assert/strict";
 const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
-const src = slice("/* ---------- perceptual hash (DCT pHash)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__PH = { phash, phashHamming, dct1d, PHASH_DIM };";
+const src = "const HEX_RADIX = 16, HEX_PER_BYTE = 2;\n"   // named in the app earlier; stubbed for the sliced eval
+  + slice("/* ---------- perceptual hash (DCT pHash)", "/* ---------- SEND ui ---------- */")
+  + "\nglobalThis.__PH = { phash, phashHamming, dct1d, PHASH_DIM, phashHex, phashGroupHex, phashParseHex, phashVerdict };";
 new Function(src)();
-const { phash, phashHamming, PHASH_DIM: N } = globalThis.__PH;
+const { phash, phashHamming, PHASH_DIM: N, phashHex, phashGroupHex, phashParseHex, phashVerdict } = globalThis.__PH;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -56,6 +57,39 @@ t("genuinely different images are far apart", () => {
   const a = phash(imgA), b = phash(imgB), c = phash(imgC);
   assert.ok(phashHamming(a, b) >= 10, `A vs B should differ a lot, got ${phashHamming(a, b)}`);
   assert.ok(phashHamming(a, c) >= 10, `A vs C should differ a lot, got ${phashHamming(a, c)}`);
+});
+
+// --- badge presentation helpers (wired into the receive flow) ---
+
+t("phashHex is 16 lowercase hex chars and round-trips through phashParseHex", () => {
+  const h = phash(imgA);
+  const hex = phashHex(h);
+  assert.equal(hex.length, 16);
+  assert.match(hex, /^[0-9a-f]{16}$/);
+  const back = phashParseHex(hex);
+  assert.ok(back && phashHamming(h, back) === 0, "parse(hex(h)) should equal h");
+});
+
+t("phashGroupHex groups into 4-char blocks; parse ignores spacing and case", () => {
+  assert.equal(phashGroupHex("a3f29c01b7d45e88"), "a3f2 9c01 b7d4 5e88");
+  const h = phash(imgB), hex = phashHex(h);
+  const messy = phashGroupHex(hex).toUpperCase() + "  ";
+  assert.ok(phashHamming(phashParseHex(messy), h) === 0, "spaced/uppercase input should parse identically");
+});
+
+t("phashParseHex rejects anything that isn't exactly 16 nibbles", () => {
+  assert.equal(phashParseHex(""), null);
+  assert.equal(phashParseHex("abc"), null);
+  assert.equal(phashParseHex("a".repeat(17)), null);
+  assert.equal(phashParseHex("g".repeat(16)), null, "non-hex chars are stripped, leaving too few");
+});
+
+t("phashVerdict classifies distance into match / close / differ", () => {
+  assert.equal(phashVerdict(0).kind, "match");
+  assert.equal(phashVerdict(1).kind, "close");
+  assert.equal(phashVerdict(10).kind, "close");
+  assert.equal(phashVerdict(11).kind, "differ");
+  assert.equal(phashVerdict(64).kind, "differ");
 });
 
 console.log(`\n${pass} passed`);
