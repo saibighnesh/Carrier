@@ -9,10 +9,10 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- classic Reed-Solomon (errors-and-erasures, GF(2^6))", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RSG = { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, RSG_N };";
+  + "\nglobalThis.__RSG = { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgCapacity, rsgMaxErrors, rsgCanCorrect, RSG_N };";
 new Function(src)();
 const G = globalThis.__RSG;
-const { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, RSG_N } = G;
+const { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgCapacity, rsgMaxErrors, rsgCanCorrect, RSG_N } = G;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -98,6 +98,42 @@ t("refuses an over-capacity corruption rather than returning a wrong message", (
     if (dec.ok) assert.ok(rsgSyndromesAllZero(rsgSyndromes(dec.codeword, nsym)), "a claimed decode must verify");
   }
   assert.ok(refused > trials * 0.5, `most over-capacity cases should be refused, got ${refused}/${trials}`);
+});
+
+t("capacity predicates match the bound the decoder enforces", () => {
+  for (const nsym of [0, 1, 2, 6, 8, 10, 16]) {
+    assert.equal(rsgCapacity(nsym), Math.floor(nsym / 2), `rsgCapacity(${nsym})`);
+    assert.equal(rsgMaxErrors(nsym), rsgCapacity(nsym), `rsgMaxErrors(${nsym}) == capacity with no erasures`);
+    for (let e = 0; e <= nsym; e++) {
+      assert.equal(rsgMaxErrors(nsym, e), Math.max(0, Math.floor((nsym - e) / 2)), `rsgMaxErrors(${nsym},${e})`);
+      for (let v = 0; v <= nsym; v++)
+        assert.equal(rsgCanCorrect(nsym, v, e), 2 * v + e <= nsym, `rsgCanCorrect(${nsym},${v},${e})`);
+    }
+  }
+  assert.equal(rsgCanCorrect(8, -1, 0), false, "negative errors rejected");
+  assert.equal(rsgCanCorrect(8, 0, -1), false, "negative erasures rejected");
+});
+
+t("rsgCanCorrect is exactly the real decode boundary (random probe at nsym=10)", () => {
+  const nsym = 10, k = 16;
+  for (let trial = 0; trial < 400; trial++) {
+    const msg = randMsg(k), cw = rsgEncode(msg, nsym), r = cw.slice();
+    const v = rint(nsym);                                 // 0..9 errors, often over capacity
+    const e = rint(nsym + 1);                             // 0..10 erasures
+    const errPos = distinct(Math.min(v, cw.length), cw.length);
+    for (const p of errPos) r[p] ^= 1 + rint(63);
+    const erasePos = distinct(Math.min(e, cw.length - errPos.length), cw.length, errPos);
+    for (const p of erasePos) r[p] = rint(64);
+    const dec = rsgDecode(r, nsym, erasePos);
+    if (rsgCanCorrect(nsym, errPos.length, erasePos.length)) {
+      assert.ok(dec.ok && (errPos.length || erasePos.length ? true : dec.errPos.length === 0),
+        `trial ${trial}: v=${errPos.length} e=${erasePos.length} within capacity must decode`);
+      assert.deepEqual(dec.msg, msg, `trial ${trial}: within-capacity decode wrong message`);
+    } else if (dec.ok) {
+      // over capacity may still land a valid codeword, but never a silently wrong "success" that fails to verify
+      assert.ok(rsgSyndromesAllZero(rsgSyndromes(dec.codeword, nsym)), "a claimed over-capacity decode must verify");
+    }
+  }
 });
 
 console.log(`\n${pass} passed`);

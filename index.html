@@ -2761,6 +2761,15 @@ function rsgCorrectErrata(r, synd, errPos) {
   return out;
 }
 
+// --- capacity predicates: a caller (e.g. a parity planner) can size nsym up front instead of re-deriving
+// the bound by hand. With nsym parity symbols the code corrects v errors and e erasures iff 2v + e <= nsym.
+// rsgCapacity is the pure-error ceiling floor(nsym/2); rsgMaxErrors is the errors still correctable once
+// `erasures` positions are already known bad; rsgCanCorrect answers the full mixed question.
+const rsgCapacity = nsym => nsym >> 1;
+const rsgMaxErrors = (nsym, erasures = 0) => Math.max(0, Math.floor((nsym - erasures) / 2));
+const rsgCanCorrect = (nsym, errors, erasures = 0) =>
+  errors >= 0 && erasures >= 0 && 2 * errors + erasures <= nsym;
+
 // Full errors-and-erasures decode. r: codeword symbols (array). nsym: parity count. erasePos: known-bad
 // indices (optional). Returns { msg, codeword, errPos, ok } or { ok:false } when it can't be solved/verified.
 function rsgDecode(r, nsym, erasePos = []) {
@@ -2782,7 +2791,7 @@ function rsgDecode(r, nsym, erasePos = []) {
   if (!errPos) return { ok: false };
 
   const allPos = erasePos.concat(errPos.filter(p => !erasePos.includes(p)));
-  if ((allPos.length - erasePos.length) * 2 + erasePos.length > nsym) return { ok: false };
+  if (!rsgCanCorrect(nsym, allPos.length - erasePos.length, erasePos.length)) return { ok: false };
   const corrected = rsgCorrectErrata(work, synd, allPos);
   // verify: a real correction leaves zero syndromes
   if (!rsgSyndromesAllZero(rsgSyndromes(corrected, nsym))) return { ok: false };
