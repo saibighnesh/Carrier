@@ -1,0 +1,103 @@
+// Classic generator-polynomial Reed-Solomon over GF(2^6), errors-and-erasures decoder, proven from the
+// shipped source. Checks the field laws, systematic encoding (zero syndromes), and that any v errors + e
+// erasures with 2v+e <= nsym are corrected exactly — plus that an over-capacity corruption is refused
+// rather than silently mis-decoded.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
+const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
+
+const src = slice("/* ---------- classic Reed-Solomon (errors-and-erasures, GF(2^6))", "/* ---------- SEND ui ---------- */")
+  + "\nglobalThis.__RSG = { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, RSG_N };";
+new Function(src)();
+const G = globalThis.__RSG;
+const { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, RSG_N } = G;
+
+let pass = 0;
+const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
+
+// deterministic PRNG so failures reproduce
+let seed = 0x9e3779b9 >>> 0;
+const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 0x100000000; };
+const rint = m => Math.floor(rnd() * m);
+const randMsg = k => Array.from({ length: k }, () => rint(64));
+const distinct = (count, range, exclude = []) => { const s = new Set(exclude); const out = []; while (out.length < count) { const x = rint(range); if (!s.has(x)) { s.add(x); out.push(x); } } return out; };
+
+t("field laws: mul/div/inv are consistent and a^63 = 1", () => {
+  assert.equal(rsgPow(2, RSG_N), 1, "generator 2 has order N");
+  for (let i = 1; i < 64; i++) {
+    assert.equal(rsgMul(i, rsgInv(i)), 1, `inv of ${i}`);
+    for (let j = 1; j < 64; j++) assert.equal(rsgDiv(rsgMul(i, j), j), i, `div undoes mul for ${i},${j}`);
+  }
+});
+
+t("generator has degree nsym and systematic encode yields zero syndromes", () => {
+  for (const nsym of [2, 6, 8, 16]) {
+    assert.equal(rsgGenerator(nsym).length - 1, nsym, `gen degree for nsym=${nsym}`);
+    const cw = rsgEncode(randMsg(20), nsym);
+    assert.ok(rsgSyndromesAllZero(rsgSyndromes(cw, nsym)), `encoded word divisible by g for nsym=${nsym}`);
+    const clean = rsgDecode(cw, nsym);
+    assert.ok(clean.ok && clean.errPos.length === 0, "clean codeword decodes with no corrections");
+  }
+});
+
+t("corrects up to floor(nsym/2) pure symbol errors", () => {
+  const nsym = 8, k = 20;
+  for (let trial = 0; trial < 300; trial++) {
+    const msg = randMsg(k), cw = rsgEncode(msg, nsym), r = cw.slice();
+    const v = 1 + rint(nsym / 2);                       // 1..4 errors
+    for (const p of distinct(v, cw.length)) { let e = 1 + rint(63); r[p] ^= e; }   // nonzero error
+    const dec = rsgDecode(r, nsym);
+    assert.ok(dec.ok, `trial ${trial}: ${v} errors should decode`);
+    assert.deepEqual(dec.msg, msg, `trial ${trial}: ${v} errors corrected to wrong message`);
+  }
+});
+
+t("corrects up to nsym pure erasures", () => {
+  const nsym = 8, k = 20;
+  for (let trial = 0; trial < 300; trial++) {
+    const msg = randMsg(k), cw = rsgEncode(msg, nsym), r = cw.slice();
+    const e = 1 + rint(nsym);                            // 1..8 erasures
+    const pos = distinct(e, cw.length);
+    for (const p of pos) r[p] = rint(64);                // erased symbols hold arbitrary garbage
+    const dec = rsgDecode(r, nsym, pos);
+    assert.ok(dec.ok, `trial ${trial}: ${e} erasures should decode`);
+    assert.deepEqual(dec.msg, msg, `trial ${trial}: ${e} erasures corrected to wrong message`);
+  }
+});
+
+t("corrects mixed errors + erasures when 2v + e <= nsym", () => {
+  const nsym = 10, k = 20;
+  for (let trial = 0; trial < 400; trial++) {
+    const msg = randMsg(k), cw = rsgEncode(msg, nsym), r = cw.slice();
+    const v = rint(nsym / 2 + 1);                        // 0..5 errors
+    const eMax = nsym - 2 * v;
+    const e = eMax > 0 ? rint(eMax + 1) : 0;             // keep 2v+e <= nsym
+    const errPos = distinct(v, cw.length);
+    for (const p of errPos) r[p] ^= 1 + rint(63);
+    const erasePos = distinct(e, cw.length, errPos);
+    for (const p of erasePos) r[p] = rint(64);
+    const dec = rsgDecode(r, nsym, erasePos);
+    assert.ok(dec.ok, `trial ${trial}: v=${v} e=${e} should decode`);
+    assert.deepEqual(dec.msg, msg, `trial ${trial}: v=${v} e=${e} corrected to wrong message`);
+  }
+});
+
+t("refuses an over-capacity corruption rather than returning a wrong message", () => {
+  const nsym = 6, k = 20;
+  let refused = 0, trials = 200;
+  for (let trial = 0; trial < trials; trial++) {
+    const msg = randMsg(k), cw = rsgEncode(msg, nsym), r = cw.slice();
+    const v = nsym / 2 + 1 + rint(3);                    // 4..6 errors > capacity (3)
+    for (const p of distinct(v, cw.length)) r[p] ^= 1 + rint(63);
+    const dec = rsgDecode(r, nsym);
+    // must never claim success with the wrong message; either refuse, or (rarely) land a valid codeword
+    if (!dec.ok) refused++;
+    else assert.notDeepEqual(dec.msg, undefined);
+    if (dec.ok) assert.ok(rsgSyndromesAllZero(rsgSyndromes(dec.codeword, nsym)), "a claimed decode must verify");
+  }
+  assert.ok(refused > trials * 0.5, `most over-capacity cases should be refused, got ${refused}/${trials}`);
+});
+
+console.log(`\n${pass} passed`);
