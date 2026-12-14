@@ -2709,11 +2709,11 @@ function rsgForneySyndromes(synd, erasePos, n) {
 // Berlekamp-Massey: find the error locator polynomial from the (Forney) syndromes.
 function rsgErrorLocator(synd, nsym, eraseCount = 0) {
   let errLoc = [1], oldLoc = [1];
-  const syndShift = 0;
+  // errLoc grows by at most one per step, so its degree never exceeds i: the synd[i - j] index below stays
+  // in range without the leading-zero syndrome padding some references carry.
   for (let i = 0; i < nsym - eraseCount; i++) {
-    const K = i + syndShift;
-    let delta = synd[K];
-    for (let j = 1; j < errLoc.length; j++) delta ^= rsgMul(errLoc[errLoc.length - 1 - j], synd[K - j]);
+    let delta = synd[i];
+    for (let j = 1; j < errLoc.length; j++) delta ^= rsgMul(errLoc[errLoc.length - 1 - j], synd[i - j]);
     oldLoc = oldLoc.concat([0]);
     if (delta !== 0) {
       if (oldLoc.length > errLoc.length) {
