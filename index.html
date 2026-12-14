@@ -2823,6 +2823,16 @@ function geLossRate(p, r, k = GE_DEF_K, h = GE_DEF_H) { const s = geSteadyState(
 const geBurstMean = r => r <= 0 ? Infinity : 1 / r;   // expected consecutive steps spent in the Bad state
 const geGoodMean = p => p <= 0 ? Infinity : 1 / p;    // expected consecutive steps in the Good state
 
+// Lag-1 autocorrelation of the state process = the chain's second eigenvalue, lambda = 1 - p - r. This is the
+// one honest scalar for "how far from IID is this channel", known in closed form without any simulation:
+//   lambda = 0  -> memoryless (p + r = 1): next state is independent of the current one, losses are IID
+//                  Bernoulli, and the bursty/IID gap that motivates this whole module vanishes.
+//   lambda -> 1 -> sticky states: long bursts AND long clear runs; the block-loss variance dwarfs binomial.
+//   lambda < 0  -> anti-correlated (states tend to alternate); rarer, but the formula still holds.
+// geBlockLossStats only *demonstrates* the gap this coefficient predicts.
+const geCorrelation = (p, r) => 1 - p - r;
+const geIsMemoryless = (p, r) => geCorrelation(p, r) === 0;
+
 // mulberry32 PRNG, local to the module, for reproducible simulation in tests. NOT cryptographic.
 function geRng(seed) {
   let a = seed >>> 0;
