@@ -1,0 +1,112 @@
+/* ---------- rANS entropy coder (static, byte-wise) ---------- */
+// Every codec in Carrier so far either packs bits at a FIXED rate (Base64 = 6/char, Compact = 14/char) or
+// adds redundancy (RS, Golay, fountain). None of them COMPRESS: a payload whose bytes are far from uniform
+// still costs 8 bits a byte on the wire. Entropy coding is the missing third pillar — spend bits in
+// proportion to how surprising each symbol is, approaching the Shannon limit H = -sum p*log2(p) bits/symbol.
+//
+// This is rANS (range Asymmetric Numeral Systems, Jarek Duda 2009) — the modern entropy coder behind zstd,
+// LZFSE and JPEG XL. One integer `state` holds the whole message; encoding a symbol folds it into the state
+// in proportion to the symbol's frequency, decoding peels it back out, exactly, in reverse. It matches
+// arithmetic coding's compression at a fraction of the arithmetic, which is why it displaced it everywhere.
+//
+// Static, byte-renormalized, LIFO: a first pass counts byte frequencies, normalizes them to a power-of-two
+// total (RANS_M), serializes that model into a self-describing header, then encodes the bytes in REVERSE so
+// the decoder reads them forward. All arithmetic is kept below 2^53 and uses * and Math.floor, never 32-bit
+// bitwise, so the state never wraps. Pure and side-effect free (unique rans* names); nothing is wired into
+// the wire path — it is the compression primitive a future packer could run before chunking.
+const RANS_SCALE_BITS = 12, RANS_M = 1 << RANS_SCALE_BITS;   // frequency total (4096)
+const RANS_L = 1 << 23;                                      // lower bound of the normalized state interval
+const RANS_B = 256;                                          // renormalization radix (one byte at a time)
+
+// Scale raw symbol counts to sum exactly to RANS_M, giving every symbol that actually occurs at least 1.
+function ransNormalize(counts) {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (total === 0) return new Int32Array(256);
+  const freqs = new Int32Array(256);
+  let used = 0;
+  for (let s = 0; s < 256; s++) {
+    if (!counts[s]) continue;
+    let f = Math.floor(counts[s] * RANS_M / total);
+    if (f === 0) f = 1;                       // a present symbol must stay representable
+    freqs[s] = f; used += f;
+  }
+  // repair the rounding drift so the frequencies sum to exactly RANS_M, adjusting the most frequent symbol
+  let drift = RANS_M - used;
+  if (drift !== 0) {
+    let big = 0; for (let s = 1; s < 256; s++) if (freqs[s] > freqs[big]) big = s;
+    freqs[big] += drift;
+    if (freqs[big] <= 0) {                    // pathological: spread the deficit across any headroom
+      freqs[big] -= drift;
+      for (let s = 0; s < 256 && drift < 0; s++) while (freqs[s] > 1 && drift < 0) { freqs[s]--; drift++; }
+      for (let s = 0; s < 256 && drift > 0; s++) if (freqs[s] > 0) { freqs[s] += drift; drift = 0; }
+    }
+  }
+  return freqs;
+}
+
+// Cumulative frequencies: cum[s] = sum of freqs below s. cum[256] === RANS_M.
+function ransCumulative(freqs) {
+  const cum = new Int32Array(257);
+  for (let s = 0; s < 256; s++) cum[s + 1] = cum[s] + freqs[s];
+  return cum;
+}
+
+// Encode bytes -> self-describing Uint8Array. Header: original length (4B, big-endian), symbol count (1B as
+// count-1), then (symbol, freq-1 as 2B) pairs; body: the rANS byte stream, most-significant state byte last.
+function ransEncode(bytes) {
+  bytes = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
+  const counts = new Int32Array(256);
+  for (let i = 0; i < bytes.length; i++) counts[bytes[i]]++;
+  const freqs = ransNormalize(counts), cum = ransCumulative(freqs);
+
+  const syms = []; for (let s = 0; s < 256; s++) if (freqs[s]) syms.push(s);
+  const header = [];
+  header.push((bytes.length >>> 24) & 255, (bytes.length >>> 16) & 255, (bytes.length >>> 8) & 255, bytes.length & 255);
+  header.push(syms.length === 0 ? 0 : syms.length - 1);
+  for (const s of syms) { const f = freqs[s] - 1; header.push(s, (f >> 8) & 255, f & 255); }
+
+  const out = [];                          // rANS emits bytes least-significant first, in reverse symbol order
+  let x = RANS_L;
+  for (let i = bytes.length - 1; i >= 0; i--) {
+    const s = bytes[i], f = freqs[s], start = cum[s];
+    const xMax = Math.floor(RANS_L / RANS_M) * RANS_B * f;   // renormalize while the state would overflow its slot
+    while (x >= xMax) { out.push(x % RANS_B); x = Math.floor(x / RANS_B); }
+    x = Math.floor(x / f) * RANS_M + (x % f) + start;
+  }
+  out.push(x & 255, (Math.floor(x / 256)) & 255, (Math.floor(x / 65536)) & 255, (Math.floor(x / 16777216)) & 255);
+  out.reverse();                           // so the decoder consumes the final state first, then bytes forward
+  return Uint8Array.from(header.concat(out));
+}
+
+// Decode a stream produced by ransEncode back to the exact original bytes.
+function ransDecode(stream) {
+  let p = 0;
+  const len = (stream[0] << 24) | (stream[1] << 16) | (stream[2] << 8) | stream[3]; p = 4;
+  if (len === 0) return new Uint8Array(0);
+  const nSyms = stream[p++] + 1;
+  const freqs = new Int32Array(256);
+  for (let i = 0; i < nSyms; i++) { const s = stream[p++]; const f = ((stream[p++] << 8) | stream[p++]) + 1; freqs[s] = f; }
+  const cum = ransCumulative(freqs);
+  const slot = new Uint8Array(RANS_M);     // reverse map: cumulative-frequency bucket -> symbol
+  for (let s = 0; s < 256; s++) for (let i = cum[s]; i < cum[s + 1]; i++) slot[i] = s;
+
+  let x = (stream[p] * 16777216) + (stream[p + 1] * 65536) + (stream[p + 2] * 256) + stream[p + 3]; p += 4;
+  const out = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    const cf = x % RANS_M, s = slot[cf];
+    out[i] = s;
+    x = freqs[s] * Math.floor(x / RANS_M) + cf - cum[s];
+    while (x < RANS_L && p < stream.length) x = x * RANS_B + stream[p++];   // renormalize by pulling bytes back in
+  }
+  return out;
+}
+
+// Shannon entropy of a byte array in bits/symbol — the floor rANS is chasing. Handy for tests and sizing.
+function ransEntropy(bytes) {
+  if (!bytes.length) return 0;
+  const counts = new Int32Array(256);
+  for (let i = 0; i < bytes.length; i++) counts[bytes[i]]++;
+  let h = 0;
+  for (let s = 0; s < 256; s++) if (counts[s]) { const pr = counts[s] / bytes.length; h -= pr * Math.log2(pr); }
+  return h;
+}
