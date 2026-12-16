@@ -17,6 +17,7 @@
 const RANS_SCALE_BITS = 12, RANS_M = 1 << RANS_SCALE_BITS;   // frequency total (4096)
 const RANS_L = 1 << 23;                                      // lower bound of the normalized state interval
 const RANS_B = 256;                                          // renormalization radix (one byte at a time)
+const RANS_MODE_STORE = 0, RANS_MODE_CODED = 1;              // leading mode byte: raw passthrough vs rANS stream
 
 // Scale raw symbol counts to sum exactly to RANS_M, giving every symbol that actually occurs at least 1.
 function ransNormalize(counts) {
@@ -51,8 +52,9 @@ function ransCumulative(freqs) {
   return cum;
 }
 
-// Encode bytes -> self-describing Uint8Array. Header: original length (4B, big-endian), symbol count (1B as
-// count-1), then (symbol, freq-1 as 2B) pairs; body: the rANS byte stream, most-significant state byte last.
+// Encode bytes -> self-describing Uint8Array. Leading mode byte (RANS_MODE_*): STORE means the raw bytes
+// follow unchanged, CODED means a rANS stream follows. Coded header: original length (4B, big-endian), symbol
+// count (1B as count-1), then (symbol, freq-1 as 2B) pairs; body: the rANS byte stream, MSB state byte last.
 function ransEncode(bytes) {
   bytes = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
   const counts = new Int32Array(256);
@@ -75,11 +77,21 @@ function ransEncode(bytes) {
   }
   out.push(x & 255, (Math.floor(x / 256)) & 255, (Math.floor(x / 65536)) & 255, (Math.floor(x / 16777216)) & 255);
   out.reverse();                           // so the decoder consumes the final state first, then bytes forward
-  return Uint8Array.from(header.concat(out));
+  const coded = header.concat(out);
+  // Incompressible or tiny input: the frequency header can outweigh any saving, so fall back to a raw store
+  // guarded by RANS_MODE_STORE. This bounds the worst case to the original size + 1 byte.
+  if (coded.length >= bytes.length) {
+    const store = new Uint8Array(bytes.length + 1);
+    store[0] = RANS_MODE_STORE; store.set(bytes, 1);
+    return store;
+  }
+  return Uint8Array.from([RANS_MODE_CODED].concat(coded));
 }
 
 // Decode a stream produced by ransEncode back to the exact original bytes.
-function ransDecode(stream) {
+function ransDecode(full) {
+  if (full[0] === RANS_MODE_STORE) return full.slice(1);   // raw passthrough
+  const stream = full.subarray(1);                         // drop the mode byte; rANS body follows
   let p = 0;
   const len = (stream[0] << 24) | (stream[1] << 16) | (stream[2] << 8) | stream[3]; p = 4;
   if (len === 0) return new Uint8Array(0);
