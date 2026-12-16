@@ -3132,6 +3132,17 @@ function rmDecode(recv, m) {
 
 // Error-correcting capability of RM(1,m): floor((2^(m-1) - 1) / 2) = 2^(m-2) - 1 for m >= 2.
 const rmCapacity = m => (1 << (m - 1)) - 1 >> 1;
+// Code parameters [n, k, d] of RM(1,m): length 2^m, k = m+1 message bits, minimum distance 2^(m-1).
+const rmParams = m => ({ n: 1 << m, k: m + 1, d: 1 << (m - 1), t: rmCapacity(m) });
+
+// Decode and report how many bit errors were corrected = Hamming distance between the received word and the
+// re-encoded maximum-likelihood codeword. Returns { msg, errors }. A count > rmCapacity(m) means the result
+// is a nearest-codeword guess beyond the guaranteed-correct radius (the transform always returns some answer).
+function rmDecodeErrors(recv, m) {
+  const msg = rmDecode(recv, m), cw = rmEncode(msg, m);
+  let errors = 0; for (let v = 0; v < cw.length; v++) if ((recv[v] & 1) !== cw[v]) errors++;
+  return { msg, errors };
+}
 /* ---------- polar code + successive-cancellation decoder ---------- */
 // Polar codes (Erdal Arikan, 2009) are the first codes PROVEN to achieve the Shannon capacity of a symmetric
 // channel with a low-complexity decoder, and the youngest code family in wide use — they carry the control
