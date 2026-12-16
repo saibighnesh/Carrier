@@ -8,7 +8,7 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- polar code + successive-cancellation decoder", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__POL = { POL_RELIABILITY_8, polFrozenMask, polEncode, polEncodeInfo, polSCDecode, polExtractInfo, polBscLLR };";
+  + "\nglobalThis.__POL = { POL_RELIABILITY_8, polFrozenMask, polEncode, polEncodeInfo, polSCDecode, polExtractInfo, polBscLLR, polReliabilityBEC, polFrozenMaskBEC };";
 new Function(src)();
 const P = globalThis.__POL;
 
@@ -70,6 +70,37 @@ t("on a BSC the coded block-error rate is far below uncoded", () => {
   const codedRate = coded / trials;
   const uncodedK = 1 - Math.pow(1 - p, K);     // prob a raw K-bit message takes >=1 flip
   assert.ok(codedRate < uncodedK / 3, `coded ${codedRate.toFixed(5)} should beat uncoded ${uncodedK.toFixed(5)} by 3x+`);
+});
+
+t("polReliabilityBEC reproduces the hand-tabulated (8,4) information set and permutes 0..N-1", () => {
+  for (const N of [2, 4, 8, 16, 32]) {
+    const order = P.polReliabilityBEC(N);
+    assert.equal(order.length, N, `length ${N}`);
+    assert.deepEqual([...order].sort((a, b) => a - b), [...Array(N).keys()], `permutation of 0..${N - 1}`);
+  }
+  const computed = P.polFrozenMask(8, 4, P.polReliabilityBEC(8));
+  assert.deepEqual(computed, frozen, "computed (8,4) mask matches POL_RELIABILITY_8");
+  assert.deepEqual(P.polFrozenMaskBEC(8, 4), frozen, "polFrozenMaskBEC convenience matches");
+});
+
+t("a BEC-designed (16,8) polar code decodes noiselessly and beats uncoded on a BSC", () => {
+  const N = 16, Kc = 8, fz = P.polFrozenMaskBEC(N, Kc);
+  assert.equal(fz.filter(f => !f).length, Kc, "K information positions");
+  let seed = 424242 >>> 0;
+  const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >> 17; seed ^= seed << 5; seed >>>= 0; return seed / 0x100000000; };
+  const mk = () => Array.from({ length: Kc }, () => rnd() < 0.5 ? 1 : 0);
+  for (let i = 0; i < 2000; i++) {   // noiseless must be exact
+    const m = mk(), cw = P.polEncodeInfo(m, fz), d = P.polSCDecode(P.polBscLLR(cw, 1e-3), fz);
+    assert.deepEqual(P.polExtractInfo(d.u, fz), m, "noiseless (16,8)");
+  }
+  const p = 0.03, trials = 30000; let coded = 0;
+  for (let i = 0; i < trials; i++) {
+    const m = mk(), cw = P.polEncodeInfo(m, fz), r = cw.map(b => rnd() < p ? b ^ 1 : b);
+    const d = P.polSCDecode(P.polBscLLR(r, p), fz);
+    if (P.polExtractInfo(d.u, fz).some((b, j) => b !== m[j])) coded++;
+  }
+  const uncoded = 1 - Math.pow(1 - p, Kc);
+  assert.ok(coded / trials < uncoded, `(16,8) coded ${(coded / trials).toFixed(4)} should beat uncoded ${uncoded.toFixed(4)}`);
 });
 
 console.log(`\n${pass} passed`);
