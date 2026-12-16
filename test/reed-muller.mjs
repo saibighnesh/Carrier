@@ -8,9 +8,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- Reed-Muller RM(1,m) + fast Hadamard decoder", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RM = { rmEncode, rmDecode, rmFWHT, rmCapacity };";
+  + "\nglobalThis.__RM = { rmEncode, rmDecode, rmFWHT, rmCapacity, rmParams, rmDecodeErrors };";
 new Function(src)();
-const { rmEncode, rmDecode, rmFWHT, rmCapacity } = globalThis.__RM;
+const { rmEncode, rmDecode, rmFWHT, rmCapacity, rmParams, rmDecodeErrors } = globalThis.__RM;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -62,6 +62,27 @@ t("corrects EVERY error pattern of weight <= 3 for m=4 (exhaustive)", () => {
     }
   }
   assert.equal(checked, (1 << K) * (1 + N + (N * (N - 1)) / 2 + (N * (N - 1) * (N - 2)) / 6), "exhaustive count");
+});
+
+t("rmParams reports [n, k, d, t] = [2^m, m+1, 2^(m-1), capacity]", () => {
+  for (const m of [2, 3, 4, 5]) {
+    const p = rmParams(m);
+    assert.deepEqual(p, { n: 1 << m, k: m + 1, d: 1 << (m - 1), t: rmCapacity(m) }, `m=${m}`);
+  }
+});
+
+t("rmDecodeErrors reports the exact number of corrected bits for weight <= t", () => {
+  const m = 4, N = 1 << m, K = m + 1, tMax = rmCapacity(m);
+  const combos = (n, k) => { const res = []; const go = (s, c) => { if (c.length === k) { res.push(c.slice()); return; } for (let i = s; i < n; i++) { c.push(i); go(i + 1, c); c.pop(); } }; go(0, []); return res; };
+  for (let v = 0; v < (1 << K); v += 3) {
+    const msg = Array.from({ length: K }, (_, i) => (v >> i) & 1), cw = rmEncode(msg, m);
+    for (let w = 0; w <= tMax; w++) for (const pat of combos(N, w)) {
+      const r = cw.slice(); for (const p of pat) r[p] ^= 1;
+      const got = rmDecodeErrors(r, m);
+      assert.ok(got.msg.every((b, i) => b === msg[i]), `msg ${v} w=${w}`);
+      assert.equal(got.errors, w, `reported corrections for weight ${w}`);
+    }
+  }
 });
 
 console.log(`\n${pass} passed`);

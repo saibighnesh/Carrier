@@ -9,9 +9,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- rANS entropy coder (static, byte-wise)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, RANS_M };";
+  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED };";
 new Function(src)();
-const { ransEncode, ransDecode, ransEntropy, ransNormalize, RANS_M } = globalThis.__RANS;
+const { ransEncode, ransDecode, ransEntropy, ransNormalize, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED } = globalThis.__RANS;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -61,6 +61,28 @@ t("compresses a skewed source to near its entropy, always below 8 bits/symbol", 
   assert.ok(bitsPerSym < 8, `must beat the raw 8 bits/symbol, got ${bitsPerSym.toFixed(3)}`);
   assert.ok(bitsPerSym < H + 0.1, `should land within 0.1 bit of entropy H=${H.toFixed(3)}, got ${bitsPerSym.toFixed(3)}`);
   eq(ransDecode(enc), b, "skewed source still round-trips");
+});
+
+t("never expands input beyond one byte: incompressible/tiny inputs fall back to store mode", () => {
+  // uniform random is incompressible; the frequency header would otherwise bloat it
+  for (let trial = 0; trial < 100; trial++) {
+    const len = Math.floor(rnd() * 300);
+    const b = new Uint8Array(len); for (let i = 0; i < len; i++) b[i] = Math.floor(rnd() * 256);
+    const enc = ransEncode(b);
+    assert.ok(enc.length <= b.length + 1, `output ${enc.length} must be <= input ${len} + 1`);
+    eq(ransDecode(enc), b, "store-mode round-trip");
+  }
+  // a tiny but skewed input still cannot expand
+  const tiny = Uint8Array.of(1, 1, 2);
+  assert.ok(ransEncode(tiny).length <= tiny.length + 1, "tiny input bounded");
+});
+
+t("mode byte is STORE for incompressible and CODED for compressible inputs", () => {
+  const noise = new Uint8Array(512); for (let i = 0; i < noise.length; i++) noise[i] = Math.floor(rnd() * 256);
+  assert.equal(ransEncode(noise)[0], RANS_MODE_STORE, "random bytes stored raw");
+  const skew = new Uint8Array(4000); for (let i = 0; i < skew.length; i++) skew[i] = rnd() < 0.95 ? 0 : 1;
+  assert.equal(ransEncode(skew)[0], RANS_MODE_CODED, "skewed source actually coded");
+  eq(ransDecode(ransEncode(skew)), skew, "coded round-trip");
 });
 
 console.log(`\n${pass} passed`);
