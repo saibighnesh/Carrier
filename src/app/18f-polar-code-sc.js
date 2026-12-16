@@ -27,6 +27,24 @@ function polFrozenMask(N, K, order) {
   return mask;
 }
 
+// Reliability order for ANY block length N = 2^n, computed by Bhattacharyya-parameter tracking on a binary
+// erasure channel (Arikan's original design-channel method). Each polarization step splits a channel of
+// parameter z into a worse one (2z - z^2, taken as the upper index) and a better one (z^2, the lower index),
+// matching this file's non-bit-reversed encoder. Returns indices least reliable (largest z) first, so the K
+// most reliable are the last K — exactly what polFrozenMask consumes. This generalizes the hand-tabulated
+// POL_RELIABILITY_8 (whose K=4 information set it reproduces) to N = 2, 4, 8, 16, 32, ...
+function polReliabilityBEC(N, erasure = 0.5) {
+  let z = [erasure];
+  while (z.length < N) {
+    const half = z.length, next = new Array(half * 2);
+    for (let j = 0; j < half; j++) { const zz = z[j]; next[j] = 2 * zz - zz * zz; next[half + j] = zz * zz; }
+    z = next;
+  }
+  return Array.from({ length: N }, (_, i) => i).sort((a, b) => z[b] - z[a]);
+}
+// Convenience: frozen mask for an (N, K) BEC-designed polar code.
+function polFrozenMaskBEC(N, K, erasure = 0.5) { return polFrozenMask(N, K, polReliabilityBEC(N, erasure)); }
+
 // Recursive polar transform: encode(u) = [encode(uUpper) XOR encode(uLower), encode(uLower)]. This is
 // Arikan's G = F^{(x)n} without bit-reversal, written to match the SC decoder's combine exactly.
 function polEncode(u) {
