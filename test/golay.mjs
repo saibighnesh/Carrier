@@ -8,9 +8,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- binary Golay [23,12,7] perfect code", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__GY = { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N };";
+  + "\nglobalThis.__GY = { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams };";
 new Function(src)();
-const { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N } = globalThis.__GY;
+const { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams } = globalThis.__GY;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -64,6 +64,13 @@ t("corrects a sampling of double- and triple-bit errors exactly", () => {
     }
   }
   assert.ok(doubles === (GOLAY_N * (GOLAY_N - 1)) / 2 && triples > 0, "coverage sanity");
+});
+
+t("golayParams reports [23,12,7] and extended [24,12,8]", () => {
+  const p = golayParams();
+  assert.equal(p.n, 23); assert.equal(p.k, 12); assert.equal(p.d, 7); assert.equal(p.t, 3);
+  assert.equal(p.n, GOLAY_N, "n matches GOLAY_N");
+  assert.deepEqual(p.extended, { n: 24, k: 12, d: 8, t: 3, detects: 4 });
 });
 
 console.log(`\n${pass} passed`);
