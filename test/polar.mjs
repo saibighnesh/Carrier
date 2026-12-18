@@ -8,7 +8,7 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- polar code + successive-cancellation decoder", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__POL = { POL_RELIABILITY_8, polFrozenMask, polEncode, polEncodeInfo, polSCDecode, polExtractInfo, polBscLLR, polReliabilityBEC, polFrozenMaskBEC };";
+  + "\nglobalThis.__POL = { POL_RELIABILITY_8, polFrozenMask, polEncode, polEncodeInfo, polSCDecode, polExtractInfo, polBscLLR, polReliabilityBEC, polFrozenMaskBEC, polParams, polRate };";
 new Function(src)();
 const P = globalThis.__POL;
 
@@ -101,6 +101,16 @@ t("a BEC-designed (16,8) polar code decodes noiselessly and beats uncoded on a B
   }
   const uncoded = 1 - Math.pow(1 - p, Kc);
   assert.ok(coded / trials < uncoded, `(16,8) coded ${(coded / trials).toFixed(4)} should beat uncoded ${uncoded.toFixed(4)}`);
+});
+
+t("polParams and polRate report N, K, rate and frozen count", () => {
+  for (const [Np, Kp] of [[8, 4], [16, 8], [32, 12], [8, 1]]) {
+    assert.equal(P.polRate(Np, Kp), Kp / Np, `rate ${Np},${Kp}`);
+    assert.deepEqual(P.polParams(Np, Kp), { N: Np, K: Kp, rate: Kp / Np, frozen: Np - Kp }, `params ${Np},${Kp}`);
+  }
+  // consistency with the (8,4) construction used above
+  const p = P.polParams(N, K);
+  assert.equal(p.frozen, frozen.filter(f => f).length, "frozen count matches the (8,4) mask");
 });
 
 console.log(`\n${pass} passed`);
