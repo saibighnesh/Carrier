@@ -9,9 +9,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- rANS entropy coder (static, byte-wise)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, ransSizes, ransDecodedLength, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED };";
+  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, ransSizes, ransDecodedLength, ransEncodeText, ransDecodeText, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED };";
 new Function(src)();
-const { ransEncode, ransDecode, ransEntropy, ransNormalize, ransSizes, ransDecodedLength, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED } = globalThis.__RANS;
+const { ransEncode, ransDecode, ransEntropy, ransNormalize, ransSizes, ransDecodedLength, ransEncodeText, ransDecodeText, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED } = globalThis.__RANS;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -113,6 +113,15 @@ t("ransDecodedLength reads the original length without decoding, in both modes",
     assert.equal(ransDecodedLength(enc), len, `len ${len} mode ${enc[0]}`);
   }
   assert.equal(ransDecodedLength(ransEncode(new Uint8Array(0))), 0, "empty");
+});
+
+t("ransEncodeText / ransDecodeText round-trip strings including Unicode", () => {
+  const cases = ["", "hello", "the quick brown fox", "emoji: 😀🎉 and accents café naïve", "日本語のテキスト", "a".repeat(5000)];
+  for (const s of cases) assert.equal(ransDecodeText(ransEncodeText(s)), s, `round-trip "${s.slice(0, 16)}"`);
+  // a long repetitive string compresses well below its UTF-8 byte length
+  const rep = "abcabc".repeat(3000);
+  const bytes = new TextEncoder().encode(rep).length;
+  assert.ok(ransEncodeText(rep).length < bytes / 2, "repetitive text compresses");
 });
 
 console.log(`\n${pass} passed`);
