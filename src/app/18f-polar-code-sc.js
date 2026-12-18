@@ -45,6 +45,10 @@ function polReliabilityBEC(N, erasure = 0.5) {
 // Convenience: frozen mask for an (N, K) BEC-designed polar code.
 function polFrozenMaskBEC(N, K, erasure = 0.5) { return polFrozenMask(N, K, polReliabilityBEC(N, erasure)); }
 
+// Code rate and parameter introspection for an (N, K) polar code.
+const polRate = (N, K) => K / N;
+function polParams(N, K) { return { N, K, rate: polRate(N, K), frozen: N - K }; }
+
 // Recursive polar transform: encode(u) = [encode(uUpper) XOR encode(uLower), encode(uLower)]. This is
 // Arikan's G = F^{(x)n} without bit-reversal, written to match the SC decoder's combine exactly.
 function polEncode(u) {
