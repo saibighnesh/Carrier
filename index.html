@@ -2507,6 +2507,14 @@ function golayDecodeExt(word){
   const total = dec.errors + (((dec.errors & 1) !== totalParity) ? 1 : 0);
   return { msg: dec.msg, errors: total, detected: total > 3 };
 }
+// Code-parameter introspection for both the perfect [23,12,7] code and its extended [24,12,8] form, so a
+// caller can read lengths, dimension, distance and correction power without re-deriving them.
+function golayParams() {
+  return {
+    n: GOLAY_N, k: 12, d: 7, t: 3,
+    extended: { n: GOLAY_N + 1, k: 12, d: 8, t: 3, detects: 4 },
+  };
+}
 
 /* ---------- perceptual hash (DCT pHash) ---------- */
 // The CRC and GCM tag verify the BYTES are exact. This verifies the PICTURE is the right one — a 64-bit
