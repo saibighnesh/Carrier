@@ -3069,6 +3069,23 @@ function ransDecode(full) {
   return out;
 }
 
+// One-shot size report for a byte array, so a caller (e.g. a packer deciding whether to compress before
+// chunking) can weigh the cost without encoding and measuring by hand. Returns the raw length, the encoded
+// output length (including the 1-byte mode flag), which mode was chosen, the achieved ratio output/raw, and
+// the source entropy. ratio >= 1 (via store mode) means the data is effectively incompressible.
+function ransSizes(bytes) {
+  bytes = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
+  const enc = ransEncode(bytes), mode = enc[0];
+  return {
+    raw: bytes.length,
+    output: enc.length,
+    mode,
+    stored: mode === RANS_MODE_STORE,
+    ratio: bytes.length ? enc.length / bytes.length : 1,
+    entropy: ransEntropy(bytes),
+  };
+}
+
 // Shannon entropy of a byte array in bits/symbol — the floor rANS is chasing. Handy for tests and sizing.
 function ransEntropy(bytes) {
   if (!bytes.length) return 0;
