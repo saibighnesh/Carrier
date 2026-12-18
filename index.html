@@ -1624,6 +1624,23 @@ async function unpack(text, password){
 }
 
 /* ---------- chunking ---------- */
+// RS-BM chunk armor (corrupted-part repair), opt-in and OFF by default. Data chunks are unchanged plain PXT
+// parts; armor adds extra parity parts in a HIGH index band (total + ARMOR_PARITY_BASE + row) that a
+// pre-armor build drops exactly like erasure parity, so a send degrades cleanly. v1 is a single block over
+// the whole payload (<= ARMOR_MAX_DATA data parts) and Base64 only; it corrects up to floor(ARMOR_NSYM/2)
+// corrupted parts via per-column armorDecode (above). Decode is always on when armor parts are present;
+// encode is gated by armorEnabled.
+let armorEnabled = false;
+const setArmor = on => { armorEnabled = !!on; };
+const ARMOR_NSYM = 4;                                 // 4 parity parts -> corrects up to 2 corrupted parts
+const ARMOR_PARITY_BASE = 1000000;                    // armor index band, far above any erasure-parity index
+const ARMOR_META = 5;                                 // row(1) + coreLen(4) == RS_HDR_ROW + RS_HDR_LEN; single block, no block byte
+const ARMOR_RESERVE = 12;                             // per-part headroom when armor is on: armor meta + its longer index prefix
+const ARMOR_MAX_DATA = 59;                            // == ARMOR_MAX_SHARDS(63) - ARMOR_NSYM(4): data parts fitting one GF(2^6) column
+// NOTE: literals, not references to constants in other fragments (RS_HDR_*, ARMOR_MAX_SHARDS), so a test that
+// slices the chunking section without those fragments still evaluates it — the rsg*/armor* calls below run
+// only when armor is actually invoked.
+
 async function chunkify(b64, level = recoveryLevel){
   const sid = Array.from(crypto.getRandomValues(new Uint8Array(SID_LEN/HEX_PER_BYTE)), b => b.toString(HEX_RADIX).padStart(HEX_PER_BYTE,'0')).join('');
   const dense = textCodec === "dense";
@@ -1635,7 +1652,8 @@ async function chunkify(b64, level = recoveryLevel){
   // the feature and it is why it is off by default. The header width differs by codec (RS_META vs
   // RS14_META) because the two alphabets carry a different number of header fields per character.
   const recoveryOn = level !== "off" && RS_LEVELS.hasOwnProperty(level);
-  const hdr = recoveryOn ? (dense ? RS14_META : RS_META) : 0;
+  const armorOn = armorEnabled && !dense;   // v1 armor is Base64-only; see armorChunksB64
+  const hdr = (recoveryOn ? (dense ? RS14_META : RS_META) : 0) + (armorOn ? ARMOR_RESERVE : 0);
   let per = Math.max(1, msgLimit - chunkPrefixLen(maxChunkIndexFor(1, recoveryOn)) - hdr), total = Math.max(1, Math.ceil(b64.length / per));
   for(let k=0;k<4;k++){
     const p = Math.max(1, msgLimit - chunkPrefixLen(maxChunkIndexFor(total, recoveryOn)) - hdr);
@@ -1662,7 +1680,70 @@ async function chunkify(b64, level = recoveryLevel){
   // encoding from group[0]'s tag, and a paste can arrive in any order — if data were PXD and parity PXT,
   // a parity part landing first would misdetect the entire send as Base64.
   out.push(...(dense ? await parityChunksDense(b64, sid, total, per, level, tag) : await parityChunksB64(b64, sid, total, per, level, tag)));
+  if(armorOn) out.push(...armorChunksB64(b64, sid, total, per, tag));
   return out;
+}
+// Build the RS-BM armor parity parts (corrupted-part repair). Single block over the whole payload, Base64
+// only. Parity parts sit in the ARMOR_PARITY_BASE index band so a pre-armor receiver drops them. Payload:
+// row(1) + coreLength(4) + parity shard. A hard fit guard drops ALL armor rather than emit a part that
+// exceeds msgLimit, so the feature can never make a send undeliverable.
+function armorChunksB64(b64, sid, total, per, tag){
+  if(!armorEnabled || total < RS_MIN_PARTS || total > ARMOR_MAX_DATA) return [];
+  const core = b64.replace(/=+$/, "");
+  const lenChars = enc64(core.length, RS_HDR_LEN);
+  if(lenChars === null) return [];
+  const shards = [];
+  for(let i=0;i<total;i++) shards.push(b64ToSyms(core.slice(i*per, (i+1)*per), per));
+  let parity;
+  try { parity = armorEncode(shards, ARMOR_NSYM); } catch { return []; }
+  const out = [];
+  for(let r=0;r<parity.length;r++){
+    const chunk = `${tag}/${sid}/${total + ARMOR_PARITY_BASE + r}/${total}/` + B64A[r] + lenChars + symsToB64(parity[r]);
+    if(chunk.length > msgLimit) return [];   // never ship a part the transport would split — drop armor instead
+    out.push(chunk);
+  }
+  return out;
+}
+// Fix corrupted (not missing) data parts from the armor parity, once every data part is present. Mirrors
+// rsRepairB64's padding bookkeeping, but calls the ERRORS decoder (armorDecode) instead of the erasure one:
+// it needs no knowledge of WHICH part is bad — per-column Berlekamp-Massey locates and repairs it. Returns
+// the number of parts repaired; every step is guarded so a malformed or hostile parity part changes nothing.
+function armorRepairB64(map, total, armorRaw){
+  if(total < RS_MIN_PARTS || total > ARMOR_MAX_DATA) return 0;
+  let coreLen = -1, per = -1;
+  const rows = new Map();
+  for(const raw of armorRaw){
+    if(raw.length <= ARMOR_META) continue;
+    const row = dec64(raw.slice(0, RS_HDR_ROW)), len = dec64(raw.slice(RS_HDR_ROW, ARMOR_META));
+    if(row < 0 || len < 0 || row >= ARMOR_NSYM) continue;
+    if(coreLen < 0){ coreLen = len; per = raw.length - ARMOR_META; }
+    else if(coreLen !== len || per !== raw.length - ARMOR_META) return 0;   // parts from two packings mixed
+    rows.set(row, b64ToSyms(raw.slice(ARMOR_META), per));
+  }
+  if(per <= 0 || coreLen <= 0 || rows.size < ARMOR_NSYM) return 0;   // need the full parity set for the block
+  const paddedLen = coreLen + ((B64_CYCLE_CHARS - coreLen % B64_CYCLE_CHARS) % B64_CYCLE_CHARS);
+  if(Math.ceil(paddedLen / per) !== total) return 0;
+  const shards = [];
+  for(let i=0;i<total;i++){
+    const payload = map.get(i + 1);
+    if(payload === undefined) return 0;   // errors need every column complete; missing parts are the erasure path's job
+    shards.push(b64ToSyms(payload.replace(/=+$/, ""), per));
+  }
+  const parity = [];
+  for(let r=0;r<ARMOR_NSYM;r++) parity.push(rows.get(r));
+  let dec;
+  try { dec = armorDecode(shards, parity); } catch { return 0; }
+  if(!dec.ok || dec.correctedShards.length === 0) return 0;
+  let repaired = 0;
+  for(const i of dec.correctedShards){
+    const idx = i + 1, startCh = i * per;
+    let text = symsToB64(dec.shards[i]).slice(0, Math.max(0, Math.min(per, coreLen - startCh)));
+    const padHere = Math.max(0, Math.min(startCh + per, paddedLen) - Math.max(startCh, coreLen));
+    text += B64_PAD.repeat(padHere);
+    map.set(idx, text);
+    repaired++;
+  }
+  return repaired;
 }
 // Build the parity parts for a payload. They are ordinary chunks whose index runs PAST <total>, which
 // reassemble() has always discarded — so a Carrier build predating this ignores them and sees only the
@@ -1798,16 +1879,21 @@ function reassembleParse(text){
   const map = new Map();
   // only keep chunks whose index is within [1,total] — a stray 0 or beyond-total index must not
   // inflate the "have" count or produce a "Got N of N, still need part N" contradiction
-  const parityRaw = [];
+  const parityRaw = [], armorRaw = [];
   for(const p of group){
     const i = parseInt(p[RE_INDEX], DECIMAL_RADIX);
     if(i >= 1 && i <= total) map.set(i, p[RE_DATA]);
-    else if(i > total) parityRaw.push(p[RE_DATA]);   // parity part — ignored entirely by pre-recovery builds
+    else if(i >= total + ARMOR_PARITY_BASE) armorRaw.push(p[RE_DATA]);   // RS-BM armor parts, high index band
+    else if(i > total) parityRaw.push(p[RE_DATA]);   // erasure parity — ignored entirely by pre-recovery builds
   }
   // Rebuild whatever is missing before anything downstream looks at the result, so the progress line, the
   // Reveal button and doReveal all see one consistent picture: a recovered send is simply a complete one.
   let repaired = 0;
   if(map.size < total && parityRaw.length) repaired = rsRepair(map, total, parityRaw, isDense);
+  // Corrupted-part repair runs once every data part is present (errors, not erasures): the armor decoder
+  // fixes parts that arrived mangled. Best-effort and guarded — it can only correct the map in place.
+  let armorRepaired = 0;
+  if(map.size === total && armorRaw.length && !isDense){ try { armorRepaired = armorRepairB64(map, total, armorRaw); } catch { armorRepaired = 0; } }
   const parityHave = parityRaw.length;
   // concatenate the present parts in index order (absent indices are simply skipped). NEVER iterate
   // 1..total: <total> comes straight from the pasted text, so a corrupt/oversized value like 999999999
@@ -1830,7 +1916,7 @@ function reassembleParse(text){
       else { missingTrunc = true; break; }
     }
   }
-  return { s, sid, total, have, missing, missingTrunc, repaired, parityHave, dense: isDense, denseBits, hadParity: parityHave > 0,
+  return { s, sid, total, have, missing, missingTrunc, repaired, armorRepaired, parityHave, dense: isDense, denseBits, hadParity: parityHave > 0,
            multiSession: sessions.length > 1 ? sessions.length : 0 };
 }
 // Fill holes in `map` (1-based part index -> payload text) from the parity parts. Mutates map; returns how
