@@ -58,3 +58,9 @@ function shamirCombine(shares){
   return out;
 }
 
+// Parameter introspection for an (n, k) threshold scheme over GF(256): field size, the share ceiling, the
+// random polynomial's degree (k-1), and the secrecy threshold — the most shares that still reveal nothing.
+function shamirParams(n, k) {
+  return { n, k, field: 256, maxShares: 255, polyDegree: k - 1, secrecyThreshold: k - 1 };
+}
+

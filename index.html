@@ -2446,6 +2446,12 @@ function shamirCombine(shares){
   return out;
 }
 
+// Parameter introspection for an (n, k) threshold scheme over GF(256): field size, the share ceiling, the
+// random polynomial's degree (k-1), and the secrecy threshold — the most shares that still reveal nothing.
+function shamirParams(n, k) {
+  return { n, k, field: 256, maxShares: 255, polyDegree: k - 1, secrecyThreshold: k - 1 };
+}
+
 /* ---------- binary Golay [23,12,7] perfect code ---------- */
 // Carrier's CRC-32 DETECTS a mangled part; it can't fix one. Reed-Solomon and the fountain code repair
 // whole MISSING parts (erasures) but not a part that arrived with a few characters flipped. This is the
