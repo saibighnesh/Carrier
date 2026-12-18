@@ -2634,6 +2634,12 @@ function hilbertD2XY(order, d){
   }
   return { x: p.x, y: p.y };
 }
+// Parameter introspection for an order-`order` Hilbert curve: the grid side (2^order), the cell count
+// (4^order) and the largest valid distance (cells - 1). Handy for sizing a walk without recomputing.
+function hilbertParams(order) {
+  const side = 1 << order;
+  return { order, side, cells: side * side, maxD: side * side - 1 };
+}
 
 /* ---------- classic Reed-Solomon (errors-and-erasures, GF(2^6)) ---------- */
 // The repo's other Reed-Solomon (above) is a Cauchy MDS *erasure* code: it rebuilds parts the receiver
