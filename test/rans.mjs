@@ -9,9 +9,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- rANS entropy coder (static, byte-wise)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED };";
+  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, ransSizes, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED };";
 new Function(src)();
-const { ransEncode, ransDecode, ransEntropy, ransNormalize, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED } = globalThis.__RANS;
+const { ransEncode, ransDecode, ransEntropy, ransNormalize, ransSizes, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED } = globalThis.__RANS;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -83,6 +83,25 @@ t("mode byte is STORE for incompressible and CODED for compressible inputs", () 
   const skew = new Uint8Array(4000); for (let i = 0; i < skew.length; i++) skew[i] = rnd() < 0.95 ? 0 : 1;
   assert.equal(ransEncode(skew)[0], RANS_MODE_CODED, "skewed source actually coded");
   eq(ransDecode(ransEncode(skew)), skew, "coded round-trip");
+});
+
+t("ransSizes reports the real output length, chosen mode and ratio", () => {
+  const skew = new Uint8Array(5000); for (let i = 0; i < skew.length; i++) skew[i] = rnd() < 0.95 ? 0 : 1;
+  const sk = ransSizes(skew);
+  assert.equal(sk.output, ransEncode(skew).length, "output matches ransEncode");
+  assert.equal(sk.raw, skew.length, "raw length");
+  assert.equal(sk.mode, RANS_MODE_CODED, "skewed source is coded");
+  assert.equal(sk.stored, false, "not stored");
+  assert.ok(sk.ratio < 1 && Math.abs(sk.ratio - sk.output / sk.raw) < 1e-12, "ratio < 1 and consistent");
+
+  const noise = new Uint8Array(500); for (let i = 0; i < noise.length; i++) noise[i] = Math.floor(rnd() * 256);
+  const ns = ransSizes(noise);
+  assert.equal(ns.mode, RANS_MODE_STORE, "incompressible is stored");
+  assert.ok(ns.stored && ns.ratio >= 1, "store ratio >= 1");
+  assert.ok(ns.entropy > 7, "noise entropy near 8");
+
+  const empty = ransSizes(new Uint8Array(0));
+  assert.deepEqual({ raw: empty.raw, ratio: empty.ratio, entropy: empty.entropy }, { raw: 0, ratio: 1, entropy: 0 }, "empty input");
 });
 
 console.log(`\n${pass} passed`);
