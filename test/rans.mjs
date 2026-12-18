@@ -9,9 +9,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- rANS entropy coder (static, byte-wise)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, ransSizes, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED };";
+  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, ransSizes, ransDecodedLength, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED };";
 new Function(src)();
-const { ransEncode, ransDecode, ransEntropy, ransNormalize, ransSizes, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED } = globalThis.__RANS;
+const { ransEncode, ransDecode, ransEntropy, ransNormalize, ransSizes, ransDecodedLength, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED } = globalThis.__RANS;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -102,6 +102,17 @@ t("ransSizes reports the real output length, chosen mode and ratio", () => {
 
   const empty = ransSizes(new Uint8Array(0));
   assert.deepEqual({ raw: empty.raw, ratio: empty.ratio, entropy: empty.entropy }, { raw: 0, ratio: 1, entropy: 0 }, "empty input");
+});
+
+t("ransDecodedLength reads the original length without decoding, in both modes", () => {
+  for (let trial = 0; trial < 200; trial++) {
+    const len = Math.floor(rnd() * 800);
+    const b = new Uint8Array(len), mode = trial % 2;
+    for (let i = 0; i < len; i++) b[i] = mode === 0 ? Math.floor(rnd() * 256) : (rnd() < 0.95 ? 0 : 1);
+    const enc = ransEncode(b);
+    assert.equal(ransDecodedLength(enc), len, `len ${len} mode ${enc[0]}`);
+  }
+  assert.equal(ransDecodedLength(ransEncode(new Uint8Array(0))), 0, "empty");
 });
 
 console.log(`\n${pass} passed`);

@@ -113,6 +113,14 @@ function ransDecode(full) {
   return out;
 }
 
+// O(1) read of the original (decoded) byte length from an encoded stream, without decoding it — the inverse
+// of the length written into the header. STORE mode carries the bytes raw after the mode flag; CODED mode
+// stores the length big-endian right after the flag. Mirrors dense2ByteLength for the dense codec.
+function ransDecodedLength(full) {
+  if (full[0] === RANS_MODE_STORE) return full.length - 1;
+  return (full[1] << 24) | (full[2] << 16) | (full[3] << 8) | full[4];
+}
+
 // One-shot size report for a byte array, so a caller (e.g. a packer deciding whether to compress before
 // chunking) can weigh the cost without encoding and measuring by hand. Returns the raw length, the encoded
 // output length (including the 1-byte mode flag), which mode was chosen, the achieved ratio output/raw, and
