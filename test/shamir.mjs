@@ -8,9 +8,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- Shamir secret sharing over GF(256)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__SS = { shamirSplit, shamirCombine, gf256Mul, gf256Div, GF256_EXP, GF256_LOG };";
+  + "\nglobalThis.__SS = { shamirSplit, shamirCombine, gf256Mul, gf256Div, GF256_EXP, GF256_LOG, shamirParams };";
 new Function(src)();
-const { shamirSplit, shamirCombine, gf256Mul, gf256Div, GF256_EXP, GF256_LOG } = globalThis.__SS;
+const { shamirSplit, shamirCombine, gf256Mul, gf256Div, GF256_EXP, GF256_LOG, shamirParams } = globalThis.__SS;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -58,6 +58,12 @@ t("rejects bad parameters and duplicate x", () => {
   assert.throws(() => shamirSplit(bytesOf(4, 1), 300, 2, mkRng(1)), /n <= 255/);
   const shares = shamirSplit(bytesOf(4, 1), 3, 2, mkRng(1));
   assert.throws(() => shamirCombine([shares[0], shares[0]]), /distinct x/);
+});
+
+t("shamirParams reports the scheme's field, ceiling, degree and secrecy threshold", () => {
+  for (const [n, k] of [[3, 2], [5, 3], [255, 1], [10, 10]]) {
+    assert.deepEqual(shamirParams(n, k), { n, k, field: 256, maxShares: 255, polyDegree: k - 1, secrecyThreshold: k - 1 }, `n=${n} k=${k}`);
+  }
 });
 
 console.log(`\n${pass} passed`);

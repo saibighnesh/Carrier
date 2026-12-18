@@ -8,9 +8,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- Hilbert space-filling curve", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__HB = { hilbertXY2D, hilbertD2XY };";
+  + "\nglobalThis.__HB = { hilbertXY2D, hilbertD2XY, hilbertParams };";
 new Function(src)();
-const { hilbertXY2D, hilbertD2XY } = globalThis.__HB;
+const { hilbertXY2D, hilbertD2XY, hilbertParams } = globalThis.__HB;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -51,6 +51,13 @@ t("xy2d covers exactly the full distance range for any (x,y)", () => {
   assert.equal(ds.size, n * n);
   assert.equal(Math.min(...ds), 0);
   assert.equal(Math.max(...ds), n * n - 1);
+});
+
+t("hilbertParams reports side 2^order, cells 4^order and maxD cells-1", () => {
+  for (const order of [1, 2, 3, 6, 10]) {
+    const side = 1 << order;
+    assert.deepEqual(hilbertParams(order), { order, side, cells: side * side, maxD: side * side - 1 }, `order ${order}`);
+  }
 });
 
 console.log(`\n${pass} passed`);
