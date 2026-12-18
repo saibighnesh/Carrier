@@ -113,6 +113,12 @@ function ransDecode(full) {
   return out;
 }
 
+// UTF-8 convenience: compress a string directly and recover it, via the platform TextEncoder/TextDecoder
+// (built-ins, no network). ransEncodeText(str) -> encoded bytes; ransDecodeText(stream) -> the original
+// string. Lets a caller feed text straight in without hand-rolling the UTF-8 step.
+function ransEncodeText(str) { return ransEncode(new TextEncoder().encode(str)); }
+function ransDecodeText(stream) { return new TextDecoder().decode(ransDecode(stream)); }
+
 // O(1) read of the original (decoded) byte length from an encoded stream, without decoding it — the inverse
 // of the length written into the header. STORE mode carries the bytes raw after the mode flag; CODED mode
 // stores the length big-endian right after the flag. Mirrors dense2ByteLength for the dense codec.
