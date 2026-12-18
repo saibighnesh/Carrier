@@ -2954,6 +2954,25 @@ function convDecode(coded, nInfo) {
   usEnd.reverse();
   return { bits: usEnd.slice(0, nInfo), metric: pm[0] };
 }
+
+// Free distance of this (7,5) K=3 code = 5 (the standard, well-known value for these generators). Because
+// Viterbi is maximum-likelihood, the code corrects any error pattern of weight up to t = floor((dfree-1)/2)
+// = 2 anywhere in the terminated stream. test/conv-viterbi.mjs backs this empirically (exhaustive weight-2).
+const CONV_FREE_DIST = 5;
+const convCapacity = () => (CONV_FREE_DIST - 1) >> 1;
+
+// Code-parameter introspection, so a caller can read the rate, generators and guaranteed correction power
+// without re-deriving them from the trellis.
+function convParams() {
+  return {
+    K: CONV_K,
+    rate: "1/" + CONV_RATE,
+    states: CONV_STATES,
+    generatorsOctal: CONV_G.map(g => g.toString(8)),
+    freeDistance: CONV_FREE_DIST,
+    t: convCapacity(),
+  };
+}
 /* ---------- rANS entropy coder (static, byte-wise) ---------- */
 // Every codec in Carrier so far either packs bits at a FIXED rate (Base64 = 6/char, Compact = 14/char) or
 // adds redundancy (RS, Golay, fountain). None of them COMPRESS: a payload whose bytes are far from uniform

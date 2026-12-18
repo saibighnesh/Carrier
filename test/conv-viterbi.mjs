@@ -9,9 +9,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- convolutional code + Viterbi decoder", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__CV = { convEncode, convDecode, convEncodedLength, CONV_K, CONV_RATE };";
+  + "\nglobalThis.__CV = { convEncode, convDecode, convEncodedLength, CONV_K, CONV_RATE, convParams, convCapacity, CONV_FREE_DIST };";
 new Function(src)();
-const { convEncode, convDecode, convEncodedLength, CONV_K, CONV_RATE } = globalThis.__CV;
+const { convEncode, convDecode, convEncodedLength, CONV_K, CONV_RATE, convParams, convCapacity, CONV_FREE_DIST } = globalThis.__CV;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -66,6 +66,29 @@ t("exhaustive: every single coded-bit error is corrected for all 6-bit messages"
       assert.deepEqual(dec.bits, bits, `msg ${m}, error at ${pos} not corrected`);
     }
   }
+});
+
+t("convParams reports the (7,5) K=3 rate-1/2 code with free distance 5", () => {
+  const p = convParams();
+  assert.equal(p.K, 3); assert.equal(p.rate, "1/2"); assert.equal(p.states, 4);
+  assert.deepEqual(p.generatorsOctal, ["7", "5"]);
+  assert.equal(p.freeDistance, CONV_FREE_DIST); assert.equal(CONV_FREE_DIST, 5);
+  assert.equal(p.t, convCapacity()); assert.equal(convCapacity(), 2);
+});
+
+t("corrects EVERY error pattern of weight <= t (=2) over all 6-bit messages, backing dfree=5", () => {
+  const nInfo = 6;
+  const combos = (n, k) => { const r = []; const go = (s, c) => { if (c.length === k) { r.push(c.slice()); return; } for (let i = s; i < n; i++) { c.push(i); go(i + 1, c); c.pop(); } }; go(0, []); return r; };
+  let checked = 0;
+  for (let v = 0; v < (1 << nInfo); v++) {
+    const msg = Array.from({ length: nInfo }, (_, i) => (v >> i) & 1), cw = convEncode(msg);
+    for (let w = 0; w <= convCapacity(); w++) for (const pat of combos(cw.length, w)) {
+      const r = cw.slice(); for (const p of pat) r[p] ^= 1;
+      assert.deepEqual(convDecode(r, nInfo).bits, msg, `msg ${v} weight-${w} [${pat}]`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 8000, `exhaustive weight<=2 count ${checked}`);
 });
 
 console.log(`\n${pass} passed`);
