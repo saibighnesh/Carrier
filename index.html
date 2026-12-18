@@ -2778,6 +2778,18 @@ const rsgMaxErrors = (nsym, erasures = 0) => Math.max(0, Math.floor((nsym - eras
 const rsgCanCorrect = (nsym, errors, erasures = 0) =>
   errors >= 0 && erasures >= 0 && 2 * errors + erasures <= nsym;
 
+// Code-parameter introspection for an (n = RSG_N, k = RSG_N - nsym) shortened RS code over GF(2^6): symbol
+// width, field size, block/message lengths, minimum distance (nsym + 1, MDS), and correction power.
+function rsgParams(nsym) {
+  return {
+    symbolBits: 6, order: RSG_ORDER, n: RSG_N, nsym,
+    k: RSG_N - nsym,
+    d: nsym + 1,                 // MDS: minimum distance = nsym + 1
+    t: rsgCapacity(nsym),        // pure-error correction capability
+    erasureCapacity: nsym,       // erasures correctable with no errors
+  };
+}
+
 // Full errors-and-erasures decode. r: codeword symbols (array). nsym: parity count. erasePos: known-bad
 // indices (optional). Returns { msg, codeword, errPos, ok } or { ok:false } when it can't be solved/verified.
 function rsgDecode(r, nsym, erasePos = []) {

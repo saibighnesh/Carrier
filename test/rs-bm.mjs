@@ -9,10 +9,10 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- classic Reed-Solomon (errors-and-erasures, GF(2^6))", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RSG = { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgCapacity, rsgMaxErrors, rsgCanCorrect, RSG_N };";
+  + "\nglobalThis.__RSG = { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgCapacity, rsgMaxErrors, rsgCanCorrect, rsgParams, RSG_N };";
 new Function(src)();
 const G = globalThis.__RSG;
-const { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgCapacity, rsgMaxErrors, rsgCanCorrect, RSG_N } = G;
+const { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgCapacity, rsgMaxErrors, rsgCanCorrect, rsgParams, RSG_N } = G;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -133,6 +133,16 @@ t("rsgCanCorrect is exactly the real decode boundary (random probe at nsym=10)",
       // over capacity may still land a valid codeword, but never a silently wrong "success" that fails to verify
       assert.ok(rsgSyndromesAllZero(rsgSyndromes(dec.codeword, nsym)), "a claimed over-capacity decode must verify");
     }
+  }
+});
+
+t("rsgParams reports an MDS (63, 63-nsym) code with d=nsym+1 and t=floor(nsym/2)", () => {
+  for (const nsym of [2, 6, 8, 16]) {
+    const p = rsgParams(nsym);
+    assert.equal(p.symbolBits, 6); assert.equal(p.order, 64); assert.equal(p.n, RSG_N);
+    assert.equal(p.n, 63); assert.equal(p.nsym, nsym); assert.equal(p.k, 63 - nsym);
+    assert.equal(p.d, nsym + 1); assert.equal(p.t, rsgCapacity(nsym)); assert.equal(p.erasureCapacity, nsym);
+    assert.equal(p.d - 1, p.n - p.k, "Singleton bound met with equality (MDS)");
   }
 });
 
