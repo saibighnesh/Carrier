@@ -81,6 +81,15 @@ function updateProgress(){
       // those messages, and knowing they went unused is what tells them the setting can come down.
       p.append(` Includes ${r.parityHave} recovery part${plural(r.parityHave)}, not needed this time.`);
     }
+    // a part arrived MANGLED (not missing) and the error-correction fixed it in place — worth saying,
+    // because the image is whole despite characters having been corrupted somewhere in transit
+    if(r.armorRepaired){
+      const fx = Object.assign(document.createElement("span"), {
+        textContent: ` Fixed ${r.armorRepaired} corrupted part${plural(r.armorRepaired)} with error correction — the image is intact.`
+      });
+      fx.style.color = "var(--ok)";
+      p.appendChild(fx);
+    }
     // peek the header without decrypting: a locked message won't auto-reveal, so tell the user a
     // password is needed rather than leaving them to guess why nothing appeared
     if(headerFlags(r.s) & FLAG_ENCRYPTED){
