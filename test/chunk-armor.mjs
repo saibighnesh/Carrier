@@ -10,9 +10,9 @@ const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i 
 
 // armor depends on rsgEncode/rsgDecode, so slice from the classic-RS section through the armor section.
 const src = slice("/* ---------- classic Reed-Solomon (errors-and-erasures, GF(2^6))", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__AR = { armorEncode, armorDecode, armorCapacity, ARMOR_MAX_SHARDS };";
+  + "\nglobalThis.__AR = { armorEncode, armorDecode, armorCapacity, armorParams, ARMOR_MAX_SHARDS };";
 new Function(src)();
-const { armorEncode, armorDecode, armorCapacity, ARMOR_MAX_SHARDS } = globalThis.__AR;
+const { armorEncode, armorDecode, armorCapacity, armorParams, ARMOR_MAX_SHARDS } = globalThis.__AR;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -77,6 +77,13 @@ t("stays well-formed and never throws on over-capacity / hostile corruption", ()
     assert.ok(typeof dec.ok === "boolean", "ok is boolean");
     assert.ok(Array.isArray(dec.correctedShards), "correctedShards is a list");
   }
+});
+
+t("armorParams reports field, ceiling, capacity and max data shards", () => {
+  for (const nsym of [2, 4, 6, 8]) {
+    assert.deepEqual(armorParams(nsym), { field: 64, maxShards: 63, nsym, t: armorCapacity(nsym), maxData: 63 - nsym }, `nsym=${nsym}`);
+  }
+  assert.equal(armorParams(4).maxData, 59, "nsym=4 leaves 59 data shards");
 });
 
 console.log(`\n${pass} passed`);

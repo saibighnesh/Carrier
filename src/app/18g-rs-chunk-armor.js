@@ -56,3 +56,9 @@ function armorDecode(shards, parity) {
 
 // Errors correctable per block with `nsym` parity shards = floor(nsym/2) corrupted shards.
 const armorCapacity = nsym => nsym >> 1;
+
+// Parameter introspection for a block armored with `nsym` parity shards: GF(2^6) field, the shard ceiling,
+// the corrupted-shard correction power, and the most data shards that still fit one column codeword.
+function armorParams(nsym) {
+  return { field: 64, maxShards: ARMOR_MAX_SHARDS, nsym, t: armorCapacity(nsym), maxData: ARMOR_MAX_SHARDS - nsym };
+}
