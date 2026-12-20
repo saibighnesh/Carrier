@@ -72,6 +72,7 @@ await t("no corruption is a clean no-op; image reveals normally", async () => {
   const cs = await chunkify(b64);
   const r = reassemble(cs.join("\n\n"));
   assert.equal(r.armorRepaired, 0, "nothing to repair");
+  assert.equal(r.armorHave, 4, "all 4 armor parts arrived and are reported even when unused");
   assert.deepEqual(Uint8Array.from((await unpack(r.s, "")).img), img, "clean image reveals");
 });
 
@@ -82,6 +83,7 @@ await t("backward-compatible: a receiver that ignores armor parts still reveals 
   const dataOnly = cs.filter(c => idxOf(c) <= 1000);   // pre-armor build keeps only indices in [1,total]
   const r = reassemble(dataOnly.join("\n\n"));
   assert.equal(r.missing.length, 0, "data-only parts reveal");
+  assert.equal(r.armorHave, 0, "no armor parts seen when they were dropped");
   assert.deepEqual(Uint8Array.from((await unpack(r.s, "")).img), img, "image matches from data parts alone");
 });
 
