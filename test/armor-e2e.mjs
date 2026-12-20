@@ -18,10 +18,10 @@ const src = [
   slice("/* ---------- Reed-Solomon", "/* ---------- container (mime"),
   slice("/* ---------- classic Reed-Solomon (errors-and-erasures, GF(2^6))", "/* ---------- SEND ui ---------- */"),
   slice("/* ---------- container (mime", "/* ---------- compression ---------- */"),
-  "globalThis.__e = { pack, unpack, chunkify, reassemble, setArmor, setLimit:v=>{msgLimit=v} };",
+  "globalThis.__e = { pack, unpack, chunkify, reassemble, setArmor, armorConfig, setLimit:v=>{msgLimit=v} };",
 ].join("\n");
 new Function(src)();
-const { pack, unpack, chunkify, reassemble, setArmor, setLimit } = globalThis.__e;
+const { pack, unpack, chunkify, reassemble, setArmor, armorConfig, setLimit } = globalThis.__e;
 
 let pass = 0; const t = async (n, f) => { await f(); console.log("  ok  " + n); pass++; };
 const img = Uint8Array.from({ length: 2600 }, (_, i) => (i * 37 + 11) & 0xff);
@@ -92,6 +92,16 @@ await t("armor off by default: no armor parts emitted", async () => {
   const cs = await chunkify(await pack(img, "image/webp", ""));
   assert.ok(!cs.some(c => idxOf(c) >= 1000000), "no armor parts when disabled");
   setArmor(false);
+});
+
+await t("armorConfig reports the live wiring and tracks the enabled flag", async () => {
+  setArmor(false);
+  let c = armorConfig();
+  assert.deepEqual(c, { enabled: false, nsym: 4, capacity: 2, maxData: 59, parityBase: 1000000 }, "defaults");
+  setArmor(true);
+  assert.equal(armorConfig().enabled, true, "enabled tracks setArmor(true)");
+  setArmor(false);
+  assert.equal(armorConfig().enabled, false, "enabled tracks setArmor(false)");
 });
 
 console.log(`\n${pass} passed`);
