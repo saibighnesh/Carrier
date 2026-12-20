@@ -23,6 +23,11 @@ t("it tells the user corrupted parts were fixed", () => {
     "a corrupted-part repair must produce a visible message");
 });
 
+t("it reports armor parts that arrived unused (r.armorHave)", () => {
+  assert.ok(/r\.armorHave/.test(recvUi), "updateProgress must branch on r.armorHave");
+  assert.ok(/no corruption to fix/i.test(recvUi), "an unused-armor send must get a visible note");
+});
+
 t("the message is styled as success, like the rebuilt-parts message", () => {
   // both the erasure-repair and the armor-repair notes use the --ok (success) colour
   const okUses = (recvUi.match(/var\(--ok\)/g) || []).length;

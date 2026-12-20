@@ -89,6 +89,10 @@ function updateProgress(){
       });
       fx.style.color = "var(--ok)";
       p.appendChild(fx);
+    } else if(r.armorHave){
+      // armor arrived and nothing needed fixing. Same reasoning as the unused-recovery note: the sender
+      // paid for those extra messages, so saying they went unused is what tells them armor can come off.
+      p.append(` Includes ${r.armorHave} error-correction part${plural(r.armorHave)}, no corruption to fix this time.`);
     }
     // peek the header without decrypting: a locked message won't auto-reveal, so tell the user a
     // password is needed rather than leaving them to guess why nothing appeared

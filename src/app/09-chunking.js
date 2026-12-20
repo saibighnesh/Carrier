@@ -269,7 +269,7 @@ function reassembleParse(text){
   // fixes parts that arrived mangled. Best-effort and guarded — it can only correct the map in place.
   let armorRepaired = 0;
   if(map.size === total && armorRaw.length && !isDense){ try { armorRepaired = armorRepairB64(map, total, armorRaw); } catch { armorRepaired = 0; } }
-  const parityHave = parityRaw.length;
+  const parityHave = parityRaw.length, armorHave = armorRaw.length;
   // concatenate the present parts in index order (absent indices are simply skipped). NEVER iterate
   // 1..total: <total> comes straight from the pasted text, so a corrupt/oversized value like 999999999
   // would spin a billion-iteration loop and push a billion entries into `missing` — freezing / OOMing the
@@ -291,7 +291,7 @@ function reassembleParse(text){
       else { missingTrunc = true; break; }
     }
   }
-  return { s, sid, total, have, missing, missingTrunc, repaired, armorRepaired, parityHave, dense: isDense, denseBits, hadParity: parityHave > 0,
+  return { s, sid, total, have, missing, missingTrunc, repaired, armorRepaired, parityHave, armorHave, dense: isDense, denseBits, hadParity: parityHave > 0,
            multiSession: sessions.length > 1 ? sessions.length : 0 };
 }
 // Fill holes in `map` (1-based part index -> payload text) from the parity parts. Mutates map; returns how
