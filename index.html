@@ -1632,6 +1632,10 @@ async function unpack(text, password){
 // encode is gated by armorEnabled.
 let armorEnabled = false;
 const setArmor = on => { armorEnabled = !!on; };
+// Live wiring config for the deployed armor (distinct from armorParams, which is the codec math): whether
+// it is on, how many parity parts a send emits, how many corrupted parts that corrects, the data-part
+// ceiling, and the index band parity parts ride in. For a UI toggle/status line and tests.
+const armorConfig = () => ({ enabled: armorEnabled, nsym: ARMOR_NSYM, capacity: ARMOR_NSYM >> 1, maxData: ARMOR_MAX_DATA, parityBase: ARMOR_PARITY_BASE });
 const ARMOR_NSYM = 4;                                 // 4 parity parts -> corrects up to 2 corrupted parts
 const ARMOR_PARITY_BASE = 1000000;                    // armor index band, far above any erasure-parity index
 const ARMOR_META = 5;                                 // row(1) + coreLen(4) == RS_HDR_ROW + RS_HDR_LEN; single block, no block byte
