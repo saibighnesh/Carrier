@@ -39,6 +39,7 @@ t("erasure peeling recovers EVERY single erasure exactly", () => {
       const recv = c.slice(); recv[e] = 0;   // clobber the erased bit
       const r = ldpcDecodeErasure(recv, [e], code);
       assert.ok(r.ok && eq(r.bits, c), `single erasure at ${e}`);
+      assert.deepEqual(r.stuck, [], "ok decode leaves nothing stuck");
     }
   }
 });
@@ -53,8 +54,27 @@ t("erasure peeling is SOUND: whenever it says ok, the bits are the true codeword
     const recv = c.slice(); for (const e of erased) recv[e] = rnd() < 0.5 ? 0 : 1;   // arbitrary junk at erasures
     const r = ldpcDecodeErasure(recv, erased, code);
     if (r.ok) { assert.ok(eq(r.bits, c), `ok result must equal the true codeword (erased ${erased})`); okCount++; }
+    else { assert.ok(r.stuck.length > 0 && r.stuck.every(p => erased.includes(p)), "stuck is a non-empty subset of the erased set"); }
   }
   assert.ok(okCount > 0, "some erasure patterns should be recoverable");
+});
+
+t("stuck reports a genuine stopping set: every touching check has >=2 stuck neighbours", () => {
+  const code = ldpcCode(40, 20, 3); const rnd = rng(0x570c);
+  for (let trial = 0; trial < 200; trial++) {
+    const u = Array.from({ length: 20 }, () => rnd() < 0.5 ? 0 : 1);
+    const c = ldpcEncode(u, code);
+    const erased = distinct(2 + Math.floor(rnd() * 8), 40, rnd);
+    const recv = c.slice(); for (const e of erased) recv[e] = rnd() < 0.5 ? 0 : 1;
+    const r = ldpcDecodeErasure(recv, erased, code);
+    if (!r.ok) {
+      const stuckSet = new Set(r.stuck);
+      for (const nb of code.checks) {
+        const inStuck = nb.filter(j => stuckSet.has(j));
+        if (inStuck.length >= 1) assert.ok(inStuck.length >= 2, "a check touching the stopping set must have >=2 stuck bits");
+      }
+    }
+  }
 });
 
 t("bit-flipping corrects a single bit error and reaches a valid codeword", () => {

@@ -56,7 +56,9 @@ function ldpcDecodeErasure(bits, erased, code) {
       }
     }
   }
-  return { bits: out, ok: er.size === 0, resolved: erased.length - er.size };
+  // `stuck` is the set still erased when peeling stalls — a stopping set (a subset of bits in which every
+  // touching check has >=2 erased neighbours, so none can be solved). Empty exactly when ok.
+  return { bits: out, ok: er.size === 0, resolved: erased.length - er.size, stuck: [...er].sort((a, b) => a - b) };
 }
 
 // Binary symmetric channel: hard-decision bit-flipping. Flip the bit in the most unsatisfied checks, repeat
