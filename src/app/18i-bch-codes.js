@@ -124,3 +124,9 @@ function bchParams(m, t) {
   const F = bchField(m), { k, genDeg } = bchGenerator(F, t);
   return { m, n: F.n, k, t, dmin: 2 * t + 1, genDeg, rate: k / F.n };
 }
+
+// Capacity predicates, matching the classic-RS family (rsgCapacity / rsgCanCorrect). A binary BCH designed
+// for t corrects any error pattern of weight <= t, guaranteed. bchCapacity is that t; bchCanCorrect answers
+// whether a given error weight is within it.
+const bchCapacity = t => t;
+const bchCanCorrect = (t, errors) => errors >= 0 && errors <= t;

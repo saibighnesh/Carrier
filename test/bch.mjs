@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 const src = slice("/* ---------- BCH codes (binary", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__B = { bchField, bchGenerator, bchEncode, bchDecode, bchParams };";
+  + "\nglobalThis.__B = { bchField, bchGenerator, bchEncode, bchDecode, bchParams, bchCapacity, bchCanCorrect };";
 new Function(src)();
-const { bchField, bchEncode, bchDecode, bchParams } = globalThis.__B;
+const { bchField, bchEncode, bchDecode, bchParams, bchCapacity, bchCanCorrect } = globalThis.__B;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -88,6 +88,14 @@ t("over-capacity never throws and never silently returns a wrong 'corrected'", (
     const r = bchDecode(bad, F, 2);
     assert.equal(typeof r.ok, "boolean");
     if (r.corrected) { const re = bchDecode(r.code, F, 2); assert.ok(re.ok && !re.corrected, "a 'corrected' result must be a valid codeword"); }
+  }
+});
+
+t("capacity predicates match the guaranteed t-error ceiling", () => {
+  for (const t of [1, 2, 3, 5]) {
+    assert.equal(bchCapacity(t), t);
+    assert.ok(bchCanCorrect(t, 0) && bchCanCorrect(t, t));
+    assert.ok(!bchCanCorrect(t, t + 1) && !bchCanCorrect(t, -1));
   }
 });
 
