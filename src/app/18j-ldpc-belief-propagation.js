@@ -68,9 +68,10 @@ function ldpcDecodeBitFlip(received, code, maxIter = 50) {
   const out = received.map(b => b & 1);
   const deg = new Array(n).fill(0);
   code.checks.forEach(nb => { for (const j of nb) deg[j]++; });   // bit degree, for the weighted flip rule
+  const flipCount = () => { let f = 0; for (let j = 0; j < n; j++) if (out[j] !== (received[j] & 1)) f++; return f; };
   for (let iter = 0; iter < maxIter; iter++) {
     const syn = ldpcSyndrome(out, code);
-    if (syn.every(x => x === 0)) return { bits: out, ok: true, iters: iter };
+    if (syn.every(x => x === 0)) return { bits: out, ok: true, iters: iter, flips: flipCount() };
     const unsat = new Array(n).fill(0);
     code.checks.forEach((nb, ci) => { if (syn[ci]) for (const j of nb) unsat[j]++; });
     // flip the bit with the greatest FRACTION of its checks unsatisfied — a degree-1 parity bit whose one
@@ -82,7 +83,8 @@ function ldpcDecodeBitFlip(received, code, maxIter = 50) {
     out[best] ^= 1;
   }
   const syn = ldpcSyndrome(out, code);
-  return { bits: out, ok: syn.every(x => x === 0), iters: maxIter };
+  // flips = bit positions that differ from the received word (how far the decoder moved), for diagnostics
+  return { bits: out, ok: syn.every(x => x === 0), iters: maxIter, flips: flipCount() };
 }
 
 function ldpcParams(n, k, wc = 3) {
