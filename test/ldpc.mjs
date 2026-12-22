@@ -88,7 +88,7 @@ t("bit-flipping corrects a single bit error and reaches a valid codeword", () =>
       const r = ldpcDecodeBitFlip(recv, code);
       trials++;
       assert.ok(r.ok, `single error at ${e} must converge to a codeword`);
-      if (eq(r.bits, c)) fixed++;
+      if (eq(r.bits, c)) { assert.equal(r.flips, 1, "fixing a single error means exactly one net flip"); fixed++; }
     }
   }
   assert.ok(fixed / trials > 0.95, `single-error correction rate ${fixed}/${trials} should exceed 95%`);
@@ -100,6 +100,7 @@ t("bit-flipping on a clean word is a no-op", () => {
   const c = ldpcEncode(u, code);
   const r = ldpcDecodeBitFlip(c, code);
   assert.ok(r.ok && r.iters === 0 && eq(r.bits, c), "clean codeword unchanged");
+  assert.equal(r.flips, 0, "a clean word needs no flips");
 });
 
 console.log(`\n${pass} passed`);
