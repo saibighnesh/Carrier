@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 const src = slice("/* ---------- BCH codes (binary", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__B = { bchField, bchGenerator, bchGenDeg, bchEncode, bchDecode, bchParams, bchCapacity, bchCanCorrect };";
+  + "\nglobalThis.__B = { bchField, bchGenerator, bchGenDeg, bchEncode, bchDecode, bchParams, bchCapacity, bchCanCorrect, bchIsCodeword };";
 new Function(src)();
-const { bchField, bchGenerator, bchGenDeg, bchEncode, bchDecode, bchParams, bchCapacity, bchCanCorrect } = globalThis.__B;
+const { bchField, bchGenerator, bchGenDeg, bchEncode, bchDecode, bchParams, bchCapacity, bchCanCorrect, bchIsCodeword } = globalThis.__B;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -95,6 +95,17 @@ t("bchGenDeg equals the full generator's degree, without building it", () => {
   for (const [m, t] of [[4, 2], [5, 3], [6, 5], [7, 4]]) {
     const F = bchField(m);
     assert.equal(bchGenDeg(F, t), bchGenerator(F, t).genDeg, `m=${m} t=${t}`);
+  }
+});
+
+t("bchIsCodeword: true for encoded words, false after any error", () => {
+  const F = bchField(4); const rnd = rng(0x1500);
+  for (let i = 0; i < 40; i++) {
+    const msg = Array.from({ length: 7 }, () => rnd() < 0.5 ? 0 : 1);
+    const c = bchEncode(msg, F, 2);
+    assert.ok(bchIsCodeword(c, F, 2), "encoded word is a codeword");
+    const bad = c.slice(); bad[Math.floor(rnd() * 15)] ^= 1;
+    assert.ok(!bchIsCodeword(bad, F, 2), "a single error is detected");
   }
 });
 

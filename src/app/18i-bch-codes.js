@@ -139,3 +139,14 @@ function bchParams(m, t) {
 // whether a given error weight is within it.
 const bchCapacity = t => t;
 const bchCanCorrect = (t, errors) => errors >= 0 && errors <= t;
+// true iff codeBits is a valid codeword: every designed syndrome S_1..S_2t is zero. Short-circuits on the
+// first non-zero. Parallels ldpcIsCodeword.
+function bchIsCodeword(codeBits, F, t) {
+  const n = F.n;
+  for (let j = 1; j <= 2 * t; j++) {
+    let s = 0;
+    for (let i = 0; i < n; i++) if (codeBits[i]) s ^= F.exp[(j * i) % n];
+    if (s) return false;
+  }
+  return true;
+}
