@@ -3557,6 +3557,12 @@ function secdedDecode(codeBits, m) {
   return { data: data(body), status: "double", corrected: false, ok: false };
 }
 
+// Capacity predicates, matching the rsg*/bch* families. Plain Hamming is single-error-correcting; the
+// extended (SECDED) code corrects one and detects two. These answer "is a weight-`nerr` pattern handled?"
+const hammingCanCorrect = nerr => nerr >= 0 && nerr <= 1;
+const secdedCanCorrect = nerr => nerr >= 0 && nerr <= 1;
+const secdedCanDetect = nerr => nerr >= 0 && nerr <= 2;
+
 // Geometry of the code, for callers/tests: block lengths, dimension, minimum distances and the guarantees.
 function hammingParams(m) {
   const n = (1 << m) - 1, k = n - m;

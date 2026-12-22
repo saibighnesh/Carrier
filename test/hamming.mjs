@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 const src = slice("/* ---------- Hamming SEC-DED", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__H = { hammingEncode, hammingDecode, secdedEncode, secdedDecode, hammingParams };";
+  + "\nglobalThis.__H = { hammingEncode, hammingDecode, secdedEncode, secdedDecode, hammingParams, hammingCanCorrect, secdedCanCorrect, secdedCanDetect };";
 new Function(src)();
-const { hammingEncode, hammingDecode, secdedEncode, secdedDecode, hammingParams } = globalThis.__H;
+const { hammingEncode, hammingDecode, secdedEncode, secdedDecode, hammingParams, hammingCanCorrect, secdedCanCorrect, secdedCanDetect } = globalThis.__H;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -79,6 +79,12 @@ t("SECDED(16,11): random messages, single corrected and double detected", () => 
       assert.ok(!secdedDecode(bad, 4).ok, `double ${a},${b} flagged`);
     }
   }
+});
+
+t("capacity predicates: SEC corrects 1, SECDED corrects 1 / detects 2", () => {
+  assert.ok(hammingCanCorrect(0) && hammingCanCorrect(1) && !hammingCanCorrect(2) && !hammingCanCorrect(-1));
+  assert.ok(secdedCanCorrect(1) && !secdedCanCorrect(2));
+  assert.ok(secdedCanDetect(2) && !secdedCanDetect(3) && secdedCanDetect(1));
 });
 
 console.log(`\n${pass} passed`);
