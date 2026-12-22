@@ -37,6 +37,8 @@ function ldpcEncode(msgBits, code) {
 }
 
 const ldpcSyndrome = (bits, code) => code.checks.map(nb => nb.reduce((a, j) => a ^ bits[j], 0));
+// true iff `bits` satisfies every parity check (a valid codeword) — the all-zero-syndrome predicate.
+const ldpcIsCodeword = (bits, code) => code.checks.every(nb => (nb.reduce((a, j) => a ^ bits[j], 0)) === 0);
 
 // Binary erasure channel: `bits` holds 0/1 for known positions (any value at erased ones); `erased` is a Set
 // of erased indices. Peel: a check with exactly one erased neighbour fixes that bit from the parity. Returns
