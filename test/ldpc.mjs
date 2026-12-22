@@ -103,6 +103,14 @@ t("bit-flipping on a clean word is a no-op", () => {
   assert.equal(r.flips, 0, "a clean word needs no flips");
 });
 
+t("ldpcParams.edges equals the real edge count, including wc > m", () => {
+  const edgesOf = code => code.checks.reduce((a, nb) => a + nb.length, 0);
+  for (const [n, k, wc] of [[24, 12, 3], [31, 15, 4], [20, 10, 2], [12, 8, 9]]) {   // last: wc > m=4
+    const code = ldpcCode(n, k, wc);
+    assert.equal(ldpcParams(n, k, wc).edges, edgesOf(code), `edges n=${n} k=${k} wc=${wc}`);
+  }
+});
+
 t("ldpcIsCodeword: true for encoded words, false after a single flip", () => {
   const code = ldpcCode(24, 12, 3); const rnd = rng(0xC0DEC0DE);
   for (let i = 0; i < 40; i++) {

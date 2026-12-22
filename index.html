@@ -3814,7 +3814,10 @@ function ldpcDecodeBitFlip(received, code, maxIter = 50) {
 
 function ldpcParams(n, k, wc = 3) {
   const m = n - k;
-  return { n, k, m, wc, rate: k / n, checkDensity: wc / n, edges: k * wc + m };
+  // each message column carries min(wc,m) edges (ldpcCode caps the column weight at m), plus one edge per
+  // identity row; the previous k*wc overcounted when wc > m.
+  const colW = Math.min(wc, m);
+  return { n, k, m, wc, rate: k / n, checkDensity: colW / n, edges: k * colW + m };
 }
 /* ---------- SEND ui ---------- */
 const prefersReducedMotion = ()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
