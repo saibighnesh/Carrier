@@ -25,10 +25,18 @@ function bchField(m) {
 
 // Build the generator polynomial for designed distance 2t+1, as a GF(2) bit array (LSB = constant term).
 // Returns { gen: number[0/1], genDeg, k }. genDeg = n-k is the cyclotomic closure size of {1..2t}.
+// The designed roots α^1..α^(2t), closed under doubling (conjugates): this set's size is exactly n-k, so
+// genDeg and k are known without multiplying out the generator polynomial.
+function bchRoots(F, t) {
+  const n = F.n, roots = new Set();
+  for (let j = 1; j <= 2 * t; j++) { let e = j % n; while (!roots.has(e)) { roots.add(e); e = (e * 2) % n; } }
+  return roots;
+}
+const bchGenDeg = (F, t) => bchRoots(F, t).size;   // n-k, the generator degree / parity length
+
 function bchGenerator(F, t) {
   const n = F.n;
-  const roots = new Set();
-  for (let j = 1; j <= 2 * t; j++) { let e = j % n; while (!roots.has(e)) { roots.add(e); e = (e * 2) % n; } }
+  const roots = bchRoots(F, t);
   // g(x) = product over e in roots of (x + α^e), computed over GF(2^m)
   let g = [1];   // coefficients as GF elements, g[i] = coeff of x^i
   for (const e of roots) {
@@ -106,7 +114,8 @@ function bchChien(sigma, F) {
 // Decode: correct up to t bit errors. Returns { code, msg, corrected, errors, ok }. ok=false when the error
 // pattern is beyond t (locator degree and root count disagree, or a root falls outside the block).
 function bchDecode(codeBits, F, t) {
-  const n = F.n, { genDeg, k } = bchGenerator(F, t);
+  // genDeg/k from the closure size — no need to multiply out the generator polynomial on every decode
+  const n = F.n, genDeg = bchGenDeg(F, t), k = n - genDeg;
   const out = codeBits.slice();
   const { S, any } = bchSyndromes(out, F, t);
   const msgOf = c => c.slice(genDeg, genDeg + k);
