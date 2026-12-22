@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 const src = slice("/* ---------- LDPC codes (low-density", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__L = { ldpcCode, ldpcEncode, ldpcDecodeErasure, ldpcDecodeBitFlip, ldpcParams, ldpcSyndrome };";
+  + "\nglobalThis.__L = { ldpcCode, ldpcEncode, ldpcDecodeErasure, ldpcDecodeBitFlip, ldpcParams, ldpcSyndrome, ldpcIsCodeword };";
 new Function(src)();
-const { ldpcCode, ldpcEncode, ldpcDecodeErasure, ldpcDecodeBitFlip, ldpcParams, ldpcSyndrome } = globalThis.__L;
+const { ldpcCode, ldpcEncode, ldpcDecodeErasure, ldpcDecodeBitFlip, ldpcParams, ldpcSyndrome, ldpcIsCodeword } = globalThis.__L;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -101,6 +101,17 @@ t("bit-flipping on a clean word is a no-op", () => {
   const r = ldpcDecodeBitFlip(c, code);
   assert.ok(r.ok && r.iters === 0 && eq(r.bits, c), "clean codeword unchanged");
   assert.equal(r.flips, 0, "a clean word needs no flips");
+});
+
+t("ldpcIsCodeword: true for encoded words, false after a single flip", () => {
+  const code = ldpcCode(24, 12, 3); const rnd = rng(0xC0DEC0DE);
+  for (let i = 0; i < 40; i++) {
+    const u = Array.from({ length: 12 }, () => rnd() < 0.5 ? 0 : 1);
+    const c = ldpcEncode(u, code);
+    assert.ok(ldpcIsCodeword(c, code), "encoded word is a codeword");
+    const bad = c.slice(); bad[Math.floor(rnd() * 24)] ^= 1;
+    assert.ok(!ldpcIsCodeword(bad, code), "a single flip breaks at least one check");
+  }
 });
 
 console.log(`\n${pass} passed`);
