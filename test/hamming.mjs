@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 const src = slice("/* ---------- Hamming SEC-DED", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__H = { hammingEncode, hammingDecode, secdedEncode, secdedDecode, hammingParams, hammingCanCorrect, secdedCanCorrect, secdedCanDetect };";
+  + "\nglobalThis.__H = { hammingEncode, hammingDecode, secdedEncode, secdedDecode, hammingParams, hammingCanCorrect, secdedCanCorrect, secdedCanDetect, hammingIsCodeword, secdedIsCodeword };";
 new Function(src)();
-const { hammingEncode, hammingDecode, secdedEncode, secdedDecode, hammingParams, hammingCanCorrect, secdedCanCorrect, secdedCanDetect } = globalThis.__H;
+const { hammingEncode, hammingDecode, secdedEncode, secdedDecode, hammingParams, hammingCanCorrect, secdedCanCorrect, secdedCanDetect, hammingIsCodeword, secdedIsCodeword } = globalThis.__H;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -85,6 +85,18 @@ t("capacity predicates: SEC corrects 1, SECDED corrects 1 / detects 2", () => {
   assert.ok(hammingCanCorrect(0) && hammingCanCorrect(1) && !hammingCanCorrect(2) && !hammingCanCorrect(-1));
   assert.ok(secdedCanCorrect(1) && !secdedCanCorrect(2));
   assert.ok(secdedCanDetect(2) && !secdedCanDetect(3) && secdedCanDetect(1));
+});
+
+t("IsCodeword: true for encoded words, false after a single flip", () => {
+  for (const msg of msgs(4)) {
+    const code = hammingEncode(msg, 3);
+    assert.ok(hammingIsCodeword(code, 3), "encoded Hamming word valid");
+    for (let e = 0; e < 7; e++) { const bad = code.slice(); bad[e] ^= 1; assert.ok(!hammingIsCodeword(bad, 3), `flip ${e} invalid`); }
+    const ext = secdedEncode(msg, 3);
+    assert.ok(secdedIsCodeword(ext, 3), "encoded SECDED word valid");
+    for (let e = 0; e < 8; e++) { const bad = ext.slice(); bad[e] ^= 1; assert.ok(!secdedIsCodeword(bad, 3), `ext flip ${e} invalid`); }
+  }
+  assert.ok(!hammingIsCodeword([0, 0], 3), "wrong length is not a codeword");
 });
 
 console.log(`\n${pass} passed`);

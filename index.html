@@ -3557,6 +3557,24 @@ function secdedDecode(codeBits, m) {
   return { data: data(body), status: "double", corrected: false, ok: false };
 }
 
+// Codeword-validity predicates, completing the IsCodeword family (bchIsCodeword / ldpcIsCodeword). A plain
+// Hamming word is valid when its syndrome (XOR of set-bit positions) is zero; the extended word additionally
+// needs even overall parity across all n+1 bits.
+function hammingIsCodeword(codeBits, m) {
+  const n = (1 << m) - 1;
+  if (codeBits.length !== n) return false;
+  let syn = 0;
+  for (let pos = 1; pos <= n; pos++) if (codeBits[pos - 1]) syn ^= pos;
+  return syn === 0;
+}
+function secdedIsCodeword(codeBits, m) {
+  const n = (1 << m) - 1;
+  if (codeBits.length !== n + 1) return false;
+  const body = codeBits.slice(1);
+  if (!hammingIsCodeword(body, m)) return false;
+  return (codeBits[0] ^ body.reduce((a, b) => a ^ b, 0)) === 0;   // overall parity even
+}
+
 // Capacity predicates, matching the rsg*/bch* families. Plain Hamming is single-error-correcting; the
 // extended (SECDED) code corrects one and detects two. These answer "is a weight-`nerr` pattern handled?"
 const hammingCanCorrect = nerr => nerr >= 0 && nerr <= 1;
