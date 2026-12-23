@@ -68,3 +68,8 @@ function golayParams() {
   };
 }
 
+// Capacity predicates, matching the rsg*/bch*/hamming* families. Both the perfect [23,12,7] code and the
+// extended [24,12,8] code correct any pattern of weight <= 3; the extended code additionally detects 4.
+const golayCanCorrect = nerr => nerr >= 0 && nerr <= 3;
+const golayExtCanDetect = nerr => nerr >= 0 && nerr <= 4;
+

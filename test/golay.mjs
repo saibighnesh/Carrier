@@ -8,9 +8,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- binary Golay [23,12,7] perfect code", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__GY = { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams };";
+  + "\nglobalThis.__GY = { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams, golayCanCorrect, golayExtCanDetect };";
 new Function(src)();
-const { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams } = globalThis.__GY;
+const { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams, golayCanCorrect, golayExtCanDetect } = globalThis.__GY;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -71,6 +71,11 @@ t("golayParams reports [23,12,7] and extended [24,12,8]", () => {
   assert.equal(p.n, 23); assert.equal(p.k, 12); assert.equal(p.d, 7); assert.equal(p.t, 3);
   assert.equal(p.n, GOLAY_N, "n matches GOLAY_N");
   assert.deepEqual(p.extended, { n: 24, k: 12, d: 8, t: 3, detects: 4 });
+});
+
+t("capacity predicates: Golay corrects 3, extended detects 4", () => {
+  assert.ok(golayCanCorrect(0) && golayCanCorrect(3) && !golayCanCorrect(4) && !golayCanCorrect(-1));
+  assert.ok(golayExtCanDetect(4) && !golayExtCanDetect(5) && golayExtCanDetect(3));
 });
 
 console.log(`\n${pass} passed`);
