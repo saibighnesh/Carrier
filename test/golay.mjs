@@ -8,9 +8,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- binary Golay [23,12,7] perfect code", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__GY = { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams, golayCanCorrect, golayExtCanDetect };";
+  + "\nglobalThis.__GY = { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams, golayCanCorrect, golayExtCanDetect, golayIsCodeword };";
 new Function(src)();
-const { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams, golayCanCorrect, golayExtCanDetect } = globalThis.__GY;
+const { golayEncode, golayDecode, golaySyndrome, golayWeight, GOLAY_COSET, GOLAY_N, golayParams, golayCanCorrect, golayExtCanDetect, golayIsCodeword } = globalThis.__GY;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -76,6 +76,14 @@ t("golayParams reports [23,12,7] and extended [24,12,8]", () => {
 t("capacity predicates: Golay corrects 3, extended detects 4", () => {
   assert.ok(golayCanCorrect(0) && golayCanCorrect(3) && !golayCanCorrect(4) && !golayCanCorrect(-1));
   assert.ok(golayExtCanDetect(4) && !golayExtCanDetect(5) && golayExtCanDetect(3));
+});
+
+t("golayIsCodeword: true for encoded words, false after a single flip", () => {
+  for (let msg = 0; msg < 4096; msg += 37) {
+    const cw = golayEncode(msg);
+    assert.ok(golayIsCodeword(cw), `encoded msg ${msg} valid`);
+    assert.ok(!golayIsCodeword(cw ^ 1), `single flip of msg ${msg} invalid`);
+  }
 });
 
 console.log(`\n${pass} passed`);

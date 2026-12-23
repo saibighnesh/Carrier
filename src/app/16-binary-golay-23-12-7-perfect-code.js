@@ -72,4 +72,7 @@ function golayParams() {
 // extended [24,12,8] code correct any pattern of weight <= 3; the extended code additionally detects 4.
 const golayCanCorrect = nerr => nerr >= 0 && nerr <= 3;
 const golayExtCanDetect = nerr => nerr >= 0 && nerr <= 4;
+// true iff the low 23 bits form a valid Golay codeword (zero syndrome) — the IsCodeword predicate for this
+// code, matching hammingIsCodeword / bchIsCodeword / ldpcIsCodeword.
+const golayIsCodeword = word => golaySyndrome(word & 0x7FFFFF) === 0;
 
