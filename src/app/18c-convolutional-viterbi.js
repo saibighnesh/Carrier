@@ -86,6 +86,9 @@ const convCapacity = () => (CONV_FREE_DIST - 1) >> 1;
 // floor((dfree-1)/2) errors within a span — unlike a block code this is a per-window, not whole-stream,
 // guarantee, hence the name. true iff nerr is within that count.
 const convCanCorrect = nerr => nerr >= 0 && nerr <= convCapacity();
+// true iff `coded` is a clean encoder output for nInfo information bits — the Viterbi ML path matches it
+// with zero Hamming distance (metric 0). Completes the IsCodeword family for the convolutional code.
+const convIsCodeword = (coded, nInfo) => coded.length === (nInfo + CONV_K - 1) * CONV_RATE && convDecode(coded, nInfo).metric === 0;
 
 // Code-parameter introspection, so a caller can read the rate, generators and guaranteed correction power
 // without re-deriving them from the trellis.
