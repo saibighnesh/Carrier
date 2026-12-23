@@ -9,10 +9,10 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- classic Reed-Solomon (errors-and-erasures, GF(2^6))", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RSG = { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgCapacity, rsgMaxErrors, rsgCanCorrect, rsgParams, RSG_N };";
+  + "\nglobalThis.__RSG = { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgIsCodeword, rsgCapacity, rsgMaxErrors, rsgCanCorrect, rsgParams, RSG_N };";
 new Function(src)();
 const G = globalThis.__RSG;
-const { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgCapacity, rsgMaxErrors, rsgCanCorrect, rsgParams, RSG_N } = G;
+const { rsgMul, rsgDiv, rsgInv, rsgPow, rsgGenerator, rsgEncode, rsgDecode, rsgSyndromes, rsgSyndromesAllZero, rsgIsCodeword, rsgCapacity, rsgMaxErrors, rsgCanCorrect, rsgParams, RSG_N } = G;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -143,6 +143,15 @@ t("rsgParams reports an MDS (63, 63-nsym) code with d=nsym+1 and t=floor(nsym/2)
     assert.equal(p.n, 63); assert.equal(p.nsym, nsym); assert.equal(p.k, 63 - nsym);
     assert.equal(p.d, nsym + 1); assert.equal(p.t, rsgCapacity(nsym)); assert.equal(p.erasureCapacity, nsym);
     assert.equal(p.d - 1, p.n - p.k, "Singleton bound met with equality (MDS)");
+  }
+});
+
+t("rsgIsCodeword: true for encoded words, false after a single symbol error", () => {
+  for (const nsym of [2, 4, 8]) {
+    const cw = rsgEncode(randMsg(20), nsym);
+    assert.ok(rsgIsCodeword(cw, nsym), `encoded word valid nsym=${nsym}`);
+    const bad = cw.slice(); bad[3] ^= 1;   // flip one symbol
+    assert.ok(!rsgIsCodeword(bad, nsym), `single symbol error detected nsym=${nsym}`);
   }
 });
 
