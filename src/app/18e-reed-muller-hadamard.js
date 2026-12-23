@@ -63,3 +63,9 @@ function rmDecodeErrors(recv, m) {
   let errors = 0; for (let v = 0; v < cw.length; v++) if ((recv[v] & 1) !== cw[v]) errors++;
   return { msg, errors };
 }
+
+// Capacity predicate (matching the rsg*/bch*/hamming*/golay* families): RM(1,m) corrects up to rmCapacity(m)
+// = floor((2^(m-1)-1)/2) bit errors. And the IsCodeword predicate: a word is a valid RM(1,m) codeword iff
+// decoding and re-encoding reproduces it exactly (zero corrected errors).
+const rmCanCorrect = (m, nerr) => nerr >= 0 && nerr <= rmCapacity(m);
+const rmIsCodeword = (recv, m) => recv.length === (1 << m) && rmDecodeErrors(recv, m).errors === 0;

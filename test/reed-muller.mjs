@@ -8,9 +8,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- Reed-Muller RM(1,m) + fast Hadamard decoder", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RM = { rmEncode, rmDecode, rmFWHT, rmCapacity, rmParams, rmDecodeErrors };";
+  + "\nglobalThis.__RM = { rmEncode, rmDecode, rmFWHT, rmCapacity, rmParams, rmDecodeErrors, rmCanCorrect, rmIsCodeword };";
 new Function(src)();
-const { rmEncode, rmDecode, rmFWHT, rmCapacity, rmParams, rmDecodeErrors } = globalThis.__RM;
+const { rmEncode, rmDecode, rmFWHT, rmCapacity, rmParams, rmDecodeErrors, rmCanCorrect, rmIsCodeword } = globalThis.__RM;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -81,6 +81,20 @@ t("rmDecodeErrors reports the exact number of corrected bits for weight <= t", (
       const got = rmDecodeErrors(r, m);
       assert.ok(got.msg.every((b, i) => b === msg[i]), `msg ${v} w=${w}`);
       assert.equal(got.errors, w, `reported corrections for weight ${w}`);
+    }
+  }
+});
+
+t("rmCanCorrect matches rmCapacity; rmIsCodeword true for encoded, false after a flip", () => {
+  for (const m of [3, 4, 5]) {
+    const cap = rmCapacity(m);
+    assert.ok(rmCanCorrect(m, 0) && rmCanCorrect(m, cap) && !rmCanCorrect(m, cap + 1) && !rmCanCorrect(m, -1));
+    for (let msg = 0; msg < (1 << (m + 1)); msg += 3) {
+      const bits = []; for (let i = 0; i <= m; i++) bits.push((msg >> i) & 1);
+      const cw = rmEncode(bits, m);
+      assert.ok(rmIsCodeword(cw, m), `encoded valid m=${m} msg=${msg}`);
+      const bad = cw.slice(); bad[0] ^= 1;
+      assert.ok(!rmIsCodeword(bad, m), `single flip invalid m=${m} msg=${msg}`);
     }
   }
 });
