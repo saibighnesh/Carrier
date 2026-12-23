@@ -9,9 +9,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- convolutional code + Viterbi decoder", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__CV = { convEncode, convDecode, convEncodedLength, CONV_K, CONV_RATE, convParams, convCapacity, CONV_FREE_DIST };";
+  + "\nglobalThis.__CV = { convEncode, convDecode, convEncodedLength, CONV_K, CONV_RATE, convParams, convCapacity, convCanCorrect, CONV_FREE_DIST };";
 new Function(src)();
-const { convEncode, convDecode, convEncodedLength, CONV_K, CONV_RATE, convParams, convCapacity, CONV_FREE_DIST } = globalThis.__CV;
+const { convEncode, convDecode, convEncodedLength, CONV_K, CONV_RATE, convParams, convCapacity, convCanCorrect, CONV_FREE_DIST } = globalThis.__CV;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -89,6 +89,11 @@ t("corrects EVERY error pattern of weight <= t (=2) over all 6-bit messages, bac
     }
   }
   assert.ok(checked > 8000, `exhaustive weight<=2 count ${checked}`);
+});
+
+t("convCanCorrect matches convCapacity", () => {
+  const cap = convCapacity();
+  assert.ok(convCanCorrect(0) && convCanCorrect(cap) && !convCanCorrect(cap + 1) && !convCanCorrect(-1));
 });
 
 console.log(`\n${pass} passed`);

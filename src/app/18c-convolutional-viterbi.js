@@ -82,6 +82,10 @@ function convDecode(coded, nInfo) {
 // = 2 anywhere in the terminated stream. test/conv-viterbi.mjs backs this empirically (exhaustive weight-2).
 const CONV_FREE_DIST = 5;
 const convCapacity = () => (CONV_FREE_DIST - 1) >> 1;
+// Capacity predicate (matching the other codes): the free distance guarantees correcting up to
+// floor((dfree-1)/2) errors within a span — unlike a block code this is a per-window, not whole-stream,
+// guarantee, hence the name. true iff nerr is within that count.
+const convCanCorrect = nerr => nerr >= 0 && nerr <= convCapacity();
 
 // Code-parameter introspection, so a caller can read the rate, generators and guaranteed correction power
 // without re-deriving them from the trellis.
