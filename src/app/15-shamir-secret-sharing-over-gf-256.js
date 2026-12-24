@@ -64,3 +64,9 @@ function shamirParams(n, k) {
   return { n, k, field: 256, maxShares: 255, polyDegree: k - 1, secrecyThreshold: k - 1 };
 }
 
+// Configuration + reconstruction guards, so a caller can validate before splitting or combining. A valid
+// (n,k) needs 1 <= k <= n <= 255 (GF(256) has 255 non-zero evaluation points). Reconstruction needs at
+// least k shares — fewer reveal nothing about the secret (that is the whole point of the threshold).
+const shamirIsValidConfig = (n, k) => Number.isInteger(n) && Number.isInteger(k) && k >= 1 && k <= n && n <= 255;
+const shamirCanReconstruct = (nShares, k) => nShares >= k;
+
