@@ -8,9 +8,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- Shamir secret sharing over GF(256)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__SS = { shamirSplit, shamirCombine, gf256Mul, gf256Div, GF256_EXP, GF256_LOG, shamirParams };";
+  + "\nglobalThis.__SS = { shamirSplit, shamirCombine, gf256Mul, gf256Div, GF256_EXP, GF256_LOG, shamirParams, shamirIsValidConfig, shamirCanReconstruct };";
 new Function(src)();
-const { shamirSplit, shamirCombine, gf256Mul, gf256Div, GF256_EXP, GF256_LOG, shamirParams } = globalThis.__SS;
+const { shamirSplit, shamirCombine, gf256Mul, gf256Div, GF256_EXP, GF256_LOG, shamirParams, shamirIsValidConfig, shamirCanReconstruct } = globalThis.__SS;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -64,6 +64,12 @@ t("shamirParams reports the scheme's field, ceiling, degree and secrecy threshol
   for (const [n, k] of [[3, 2], [5, 3], [255, 1], [10, 10]]) {
     assert.deepEqual(shamirParams(n, k), { n, k, field: 256, maxShares: 255, polyDegree: k - 1, secrecyThreshold: k - 1 }, `n=${n} k=${k}`);
   }
+});
+
+t("config + reconstruction guards", () => {
+  assert.ok(shamirIsValidConfig(5, 3) && shamirIsValidConfig(255, 1) && shamirIsValidConfig(2, 2));
+  assert.ok(!shamirIsValidConfig(3, 0) && !shamirIsValidConfig(2, 3) && !shamirIsValidConfig(256, 2) && !shamirIsValidConfig(5, 2.5));
+  assert.ok(shamirCanReconstruct(3, 3) && shamirCanReconstruct(4, 3) && !shamirCanReconstruct(2, 3));
 });
 
 console.log(`\n${pass} passed`);

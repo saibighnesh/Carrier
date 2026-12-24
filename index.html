@@ -2542,6 +2542,12 @@ function shamirParams(n, k) {
   return { n, k, field: 256, maxShares: 255, polyDegree: k - 1, secrecyThreshold: k - 1 };
 }
 
+// Configuration + reconstruction guards, so a caller can validate before splitting or combining. A valid
+// (n,k) needs 1 <= k <= n <= 255 (GF(256) has 255 non-zero evaluation points). Reconstruction needs at
+// least k shares — fewer reveal nothing about the secret (that is the whole point of the threshold).
+const shamirIsValidConfig = (n, k) => Number.isInteger(n) && Number.isInteger(k) && k >= 1 && k <= n && n <= 255;
+const shamirCanReconstruct = (nShares, k) => nShares >= k;
+
 /* ---------- binary Golay [23,12,7] perfect code ---------- */
 // Carrier's CRC-32 DETECTS a mangled part; it can't fix one. Reed-Solomon and the fountain code repair
 // whole MISSING parts (erasures) but not a part that arrived with a few characters flipped. This is the
@@ -3258,6 +3264,10 @@ function ransSizes(bytes) {
     entropy: ransEntropy(bytes),
   };
 }
+
+// true iff rANS actually shrinks the input — the encoder falls back to store mode when coding wouldn't
+// help (tiny or already-dense data), so this answers "did entropy coding win?" rather than assuming it did.
+const ransSaves = bytes => { const s = ransSizes(bytes); return s.output < s.raw; };
 
 // Shannon entropy of a byte array in bits/symbol — the floor rANS is chasing. Handy for tests and sizing.
 function ransEntropy(bytes) {
