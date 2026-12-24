@@ -3403,6 +3403,10 @@ function polFrozenMaskBEC(N, K, erasure = 0.5) { return polFrozenMask(N, K, polR
 // Code rate and parameter introspection for an (N, K) polar code.
 const polRate = (N, K) => K / N;
 function polParams(N, K) { return { N, K, rate: polRate(N, K), frozen: N - K }; }
+// Convenience reads of a frozen mask (frozen[i] truthy = bit i is frozen to 0, not an info bit): whether a
+// given channel index is frozen, and how many info (non-frozen) channels the mask carries.
+const polIsFrozen = (frozen, i) => !!frozen[i];
+const polInfoCount = frozen => frozen.reduce((a, f) => a + (f ? 0 : 1), 0);
 
 // Recursive polar transform: encode(u) = [encode(uUpper) XOR encode(uLower), encode(uLower)]. This is
 // Arikan's G = F^{(x)n} without bit-reversal, written to match the SC decoder's combine exactly.

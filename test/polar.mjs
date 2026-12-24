@@ -8,7 +8,7 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- polar code + successive-cancellation decoder", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__POL = { POL_RELIABILITY_8, polFrozenMask, polEncode, polEncodeInfo, polSCDecode, polExtractInfo, polBscLLR, polReliabilityBEC, polFrozenMaskBEC, polParams, polRate };";
+  + "\nglobalThis.__POL = { POL_RELIABILITY_8, polFrozenMask, polEncode, polEncodeInfo, polSCDecode, polExtractInfo, polBscLLR, polReliabilityBEC, polFrozenMaskBEC, polParams, polRate, polIsFrozen, polInfoCount };";
 new Function(src)();
 const P = globalThis.__POL;
 
@@ -111,6 +111,13 @@ t("polParams and polRate report N, K, rate and frozen count", () => {
   // consistency with the (8,4) construction used above
   const p = P.polParams(N, K);
   assert.equal(p.frozen, frozen.filter(f => f).length, "frozen count matches the (8,4) mask");
+});
+
+t("polIsFrozen / polInfoCount read the frozen mask", () => {
+  const N = 8, K = 4, fz = P.polFrozenMaskBEC(N, K);
+  assert.equal(P.polInfoCount(fz), K, "info channels == K");
+  let frozenSeen = 0; for (let i = 0; i < N; i++) if (P.polIsFrozen(fz, i)) frozenSeen++;
+  assert.equal(frozenSeen, N - K, "frozen channels == N-K");
 });
 
 console.log(`\n${pass} passed`);
