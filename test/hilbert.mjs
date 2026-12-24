@@ -8,9 +8,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- Hilbert space-filling curve", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__HB = { hilbertXY2D, hilbertD2XY, hilbertParams };";
+  + "\nglobalThis.__HB = { hilbertXY2D, hilbertD2XY, hilbertParams, hilbertInBounds, hilbertDInBounds };";
 new Function(src)();
-const { hilbertXY2D, hilbertD2XY, hilbertParams } = globalThis.__HB;
+const { hilbertXY2D, hilbertD2XY, hilbertParams, hilbertInBounds, hilbertDInBounds } = globalThis.__HB;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -58,6 +58,14 @@ t("hilbertParams reports side 2^order, cells 4^order and maxD cells-1", () => {
     const side = 1 << order;
     assert.deepEqual(hilbertParams(order), { order, side, cells: side * side, maxD: side * side - 1 }, `order ${order}`);
   }
+});
+
+t("bounds guards match the grid extent", () => {
+  const order = 4, side = 1 << order;   // 16x16
+  assert.ok(hilbertInBounds(order, 0, 0) && hilbertInBounds(order, side - 1, side - 1));
+  assert.ok(!hilbertInBounds(order, side, 0) && !hilbertInBounds(order, 0, -1) && !hilbertInBounds(order, -1, 5));
+  assert.ok(hilbertDInBounds(order, 0) && hilbertDInBounds(order, side * side - 1));
+  assert.ok(!hilbertDInBounds(order, side * side) && !hilbertDInBounds(order, -1));
 });
 
 console.log(`\n${pass} passed`);

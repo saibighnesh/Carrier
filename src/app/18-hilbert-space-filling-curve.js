@@ -45,3 +45,7 @@ function hilbertParams(order) {
   return { order, side, cells: side * side, maxD: side * side - 1 };
 }
 
+// Bounds guards for the two mappings: coordinates must lie in [0,side) and a distance in [0,side^2).
+const hilbertInBounds = (order, x, y) => { const side = 1 << order; return x >= 0 && y >= 0 && x < side && y < side; };
+const hilbertDInBounds = (order, d) => d >= 0 && d < (1 << order) * (1 << order);
+
