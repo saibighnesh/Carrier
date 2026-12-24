@@ -3265,6 +3265,10 @@ function ransSizes(bytes) {
   };
 }
 
+// true iff rANS actually shrinks the input — the encoder falls back to store mode when coding wouldn't
+// help (tiny or already-dense data), so this answers "did entropy coding win?" rather than assuming it did.
+const ransSaves = bytes => { const s = ransSizes(bytes); return s.output < s.raw; };
+
 // Shannon entropy of a byte array in bits/symbol — the floor rANS is chasing. Handy for tests and sizing.
 function ransEntropy(bytes) {
   if (!bytes.length) return 0;

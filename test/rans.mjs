@@ -9,9 +9,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- rANS entropy coder (static, byte-wise)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, ransSizes, ransDecodedLength, ransEncodeText, ransDecodeText, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED };";
+  + "\nglobalThis.__RANS = { ransEncode, ransDecode, ransEntropy, ransNormalize, ransCumulative, ransSizes, ransDecodedLength, ransEncodeText, ransDecodeText, ransSaves, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED };";
 new Function(src)();
-const { ransEncode, ransDecode, ransEntropy, ransNormalize, ransSizes, ransDecodedLength, ransEncodeText, ransDecodeText, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED } = globalThis.__RANS;
+const { ransEncode, ransDecode, ransEntropy, ransNormalize, ransSizes, ransDecodedLength, ransEncodeText, ransDecodeText, ransSaves, RANS_M, RANS_MODE_STORE, RANS_MODE_CODED } = globalThis.__RANS;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -122,6 +122,14 @@ t("ransEncodeText / ransDecodeText round-trip strings including Unicode", () => 
   const rep = "abcabc".repeat(3000);
   const bytes = new TextEncoder().encode(rep).length;
   assert.ok(ransEncodeText(rep).length < bytes / 2, "repetitive text compresses");
+});
+
+t("ransSaves: true when coding shrinks, false when it falls back to store", () => {
+  const skewed = Uint8Array.from({ length: 4000 }, (_, i) => (i % 17 === 0) ? (i & 0xff) : 0x41);  // very repetitive
+  assert.ok(ransSaves(skewed), "repetitive data should compress");
+  assert.equal(ransSaves(skewed), ransSizes(skewed).output < skewed.length, "agrees with ransSizes");
+  const tiny = Uint8Array.from([1, 2, 3]);   // too small to beat the table overhead -> store mode
+  assert.ok(!ransSaves(tiny), "tiny input cannot shrink");
 });
 
 console.log(`\n${pass} passed`);
