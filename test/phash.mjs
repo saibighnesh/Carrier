@@ -9,9 +9,9 @@ const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i 
 
 const src = "const HEX_RADIX = 16, HEX_PER_BYTE = 2;\n"   // named in the app earlier; stubbed for the sliced eval
   + slice("/* ---------- perceptual hash (DCT pHash)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__PH = { phash, phashHamming, dct1d, PHASH_DIM, phashHex, phashGroupHex, phashParseHex, phashVerdict };";
+  + "\nglobalThis.__PH = { phash, phashHamming, dct1d, PHASH_DIM, phashHex, phashGroupHex, phashParseHex, phashVerdict, phashSimilarity, PHASH_BITS };";
 new Function(src)();
-const { phash, phashHamming, PHASH_DIM: N, phashHex, phashGroupHex, phashParseHex, phashVerdict } = globalThis.__PH;
+const { phash, phashHamming, PHASH_DIM: N, phashHex, phashGroupHex, phashParseHex, phashVerdict, phashSimilarity, PHASH_BITS } = globalThis.__PH;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -97,6 +97,17 @@ t("phashVerdict classifies distance as identical / similar / different, and neve
       `verdict text must not overstate assurance, got "${phashVerdict(d).text}"`);
   }
   assert.match(phashVerdict(0).text, /not cryptographic proof/, "the identical case must disclaim proof");
+});
+
+t("phashSimilarity: 1 for identical, 0 for fully opposite, 1-dist/bits in between", () => {
+  assert.equal(PHASH_BITS, 64);
+  const a = Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 0]);
+  const opp = Uint8Array.from([255, 255, 255, 255, 255, 255, 255, 255]);
+  assert.equal(phashSimilarity(a, a), 1, "identical -> 1");
+  assert.equal(phashSimilarity(a, opp), 0, "all bits differ -> 0");
+  const half = Uint8Array.from([0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0]);   // 32 of 64 bits differ
+  assert.equal(phashSimilarity(a, half), 0.5, "half differ -> 0.5");
+  assert.equal(phashSimilarity(a, half), 1 - phashHamming(a, half) / PHASH_BITS, "matches 1-dist/bits");
 });
 
 console.log(`\n${pass} passed`);
