@@ -18,4 +18,8 @@ function crc32(bytes){
   for(let i=0;i<bytes.length;i++) c = CRC32_TABLE[(c ^ bytes[i]) & (CRC_TABLE_SIZE - 1)] ^ (c >>> BITS_PER_BYTE);
   return (c ^ CRC32_INIT) >>> 0;
 }
+// Fixed 8-char lowercase hex of the CRC-32, for display and comparison. Uses HEX_RADIX (the shared base-16
+// render radix), never a bare 16, per the SSOT hex-rendering rule.
+const crc32Hex = bytes => crc32(bytes).toString(HEX_RADIX).padStart(CRC32_HEX_CHARS, "0");
+const CRC32_HEX_CHARS = 8;   // 32 bits / 4 bits per hex digit
 
