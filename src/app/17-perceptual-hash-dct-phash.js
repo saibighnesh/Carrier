@@ -73,3 +73,7 @@ function phashVerdict(dist){
   return { kind: "different", text: `different picture (${dist}/64 bits differ)` };
 }
 
+// Parameter introspection: the DCT grid, the low-frequency block kept, the resulting hash width, and the
+// verdict thresholds. Matches the *Params convention across the codec modules.
+const phashParams = () => ({ dim: PHASH_DIM, lowBlock: PHASH_LOW, bits: PHASH_BITS, sameMax: PHASH_SAME_MAX, closeMax: PHASH_CLOSE_MAX });
+
