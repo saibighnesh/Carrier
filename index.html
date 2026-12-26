@@ -2676,6 +2676,9 @@ function phash(matrix){
 }
 // Perceptual distance: number of differing bits (0 = identical fingerprint, 64 = maximally different).
 const phashHamming = (a, b) => { let d = 0; for(let i = 0; i < a.length; i++){ let x = a[i] ^ b[i]; while(x){ d += x & 1; x >>= 1; } } return d; };
+// Normalized similarity in [0,1]: 1 - distance/bits. 1 = identical fingerprint, 0 = every bit differs.
+const PHASH_BITS = PHASH_LOW * PHASH_LOW;   // 64 low-frequency DCT bits
+const phashSimilarity = (a, b) => 1 - phashHamming(a, b) / PHASH_BITS;
 
 // Presentation helpers for the receive-side fingerprint badge (kept pure so they're testable; the DOM
 // glue that feeds them a canvas lives in the receive UI). A fingerprint prints as 16 hex characters.
