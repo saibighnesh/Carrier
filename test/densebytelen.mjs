@@ -15,10 +15,10 @@ assert.ok(charcodeConst, "expected a FROMCHARCODE_MAX_ARGS constant in index.htm
 const src = [
   charcodeConst[0],
   html.slice(html.indexOf("const DENSE_BASE ="), html.indexOf("/* ---------- CRC-32")),
-  "globalThis.__DL = { bytesToDense2, dense2ToBytes, dense2ByteLength, DENSE_BASE, DENSE2_HDR };",
+  "globalThis.__DL = { bytesToDense2, dense2ToBytes, dense2ByteLength, dense2IsValid, DENSE_BASE, DENSE2_HDR };",
 ].join("\n");
 new Function(src)();
-const { bytesToDense2, dense2ToBytes, dense2ByteLength, DENSE_BASE, DENSE2_HDR } = globalThis.__DL;
+const { bytesToDense2, dense2ToBytes, dense2ByteLength, dense2IsValid, DENSE_BASE, DENSE2_HDR } = globalThis.__DL;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -70,6 +70,16 @@ t("a length this accepts is always a length the decoder accepts (no shortcut can
     const decoded = dense2ToBytes(text);      // must not throw either, and must match
     assert.equal(len, decoded.length);
   }
+});
+
+t("dense2IsValid: true for real payloads, false for empty/damaged/truncated", () => {
+  for (const n of [0, 1, 3, 7, 20]) {
+    const text = bytesToDense2(new Uint8Array(n).map((_, i) => (i * 31 + 5) & 0xff));
+    assert.ok(dense2IsValid(text), `valid payload n=${n}`);
+  }
+  assert.ok(!dense2IsValid(""), "empty is invalid");
+  const good = bytesToDense2(new Uint8Array(20).map((_, i) => i & 0xff));
+  assert.ok(!dense2IsValid(good.slice(0, good.length - 1)), "a dropped character is invalid");
 });
 
 console.log(`\n${pass} passed`);

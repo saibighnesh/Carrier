@@ -9,9 +9,9 @@ const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i 
 
 const src = "const HEX_RADIX = 16, HEX_PER_BYTE = 2;\n"   // named in the app earlier; stubbed for the sliced eval
   + slice("/* ---------- perceptual hash (DCT pHash)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__PH = { phash, phashHamming, dct1d, PHASH_DIM, phashHex, phashGroupHex, phashParseHex, phashVerdict, phashSimilarity, PHASH_BITS };";
+  + "\nglobalThis.__PH = { phash, phashHamming, dct1d, PHASH_DIM, phashHex, phashGroupHex, phashParseHex, phashVerdict, phashSimilarity, PHASH_BITS, phashParams };";
 new Function(src)();
-const { phash, phashHamming, PHASH_DIM: N, phashHex, phashGroupHex, phashParseHex, phashVerdict, phashSimilarity, PHASH_BITS } = globalThis.__PH;
+const { phash, phashHamming, PHASH_DIM: N, phashHex, phashGroupHex, phashParseHex, phashVerdict, phashSimilarity, PHASH_BITS, phashParams } = globalThis.__PH;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -108,6 +108,10 @@ t("phashSimilarity: 1 for identical, 0 for fully opposite, 1-dist/bits in betwee
   const half = Uint8Array.from([0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0]);   // 32 of 64 bits differ
   assert.equal(phashSimilarity(a, half), 0.5, "half differ -> 0.5");
   assert.equal(phashSimilarity(a, half), 1 - phashHamming(a, half) / PHASH_BITS, "matches 1-dist/bits");
+});
+
+t("phashParams reports the grid, hash width and thresholds", () => {
+  assert.deepEqual(phashParams(), { dim: 32, lowBlock: 8, bits: 64, sameMax: 0, closeMax: 10 });
 });
 
 console.log(`\n${pass} passed`);

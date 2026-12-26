@@ -64,6 +64,10 @@ function dense2ByteLength(text){
   if(k4 < 0 || k4 % DENSE2_CYCLE_CHARS !== 0) throw new Error("This message is truncated — some characters are missing.");
   return (k4 / DENSE2_CYCLE_CHARS) * DENSE2_CYCLE_BYTES + r;
 }
+
+// Non-throwing guard: true iff `text` is a well-formed Compact-v2 payload (valid header and a length the
+// decoder would accept). The inverse of dense2ByteLength's throws, so a caller can test before decoding.
+const dense2IsValid = text => { try { return dense2ByteLength(text) >= 0; } catch { return false; } };
 function dense2ToBytes(text){
   const n = dense2ByteLength(text);
   const out = new Uint8Array(n);

@@ -920,6 +920,10 @@ function dense2ByteLength(text){
   if(k4 < 0 || k4 % DENSE2_CYCLE_CHARS !== 0) throw new Error("This message is truncated — some characters are missing.");
   return (k4 / DENSE2_CYCLE_CHARS) * DENSE2_CYCLE_BYTES + r;
 }
+
+// Non-throwing guard: true iff `text` is a well-formed Compact-v2 payload (valid header and a length the
+// decoder would accept). The inverse of dense2ByteLength's throws, so a caller can test before decoding.
+const dense2IsValid = text => { try { return dense2ByteLength(text) >= 0; } catch { return false; } };
 function dense2ToBytes(text){
   const n = dense2ByteLength(text);
   const out = new Uint8Array(n);
@@ -2704,6 +2708,10 @@ function phashVerdict(dist){
   if(dist <= PHASH_CLOSE_MAX) return { kind: "similar", text: `similar but NOT identical (${dist}/64 bits differ) — a perceptual hint, not a tamper check` };
   return { kind: "different", text: `different picture (${dist}/64 bits differ)` };
 }
+
+// Parameter introspection: the DCT grid, the low-frequency block kept, the resulting hash width, and the
+// verdict thresholds. Matches the *Params convention across the codec modules.
+const phashParams = () => ({ dim: PHASH_DIM, lowBlock: PHASH_LOW, bits: PHASH_BITS, sameMax: PHASH_SAME_MAX, closeMax: PHASH_CLOSE_MAX });
 
 /* ---------- Hilbert space-filling curve ---------- */
 // A Hilbert curve threads every cell of a 2^order x 2^order grid in an order where steps ADJACENT along
