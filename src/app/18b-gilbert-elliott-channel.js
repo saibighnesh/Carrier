@@ -34,6 +34,21 @@ const geGoodMean = p => p <= 0 ? Infinity : 1 / p;    // expected consecutive st
 const geCorrelation = (p, r) => 1 - p - r;
 const geIsMemoryless = (p, r) => geCorrelation(p, r) === 0;
 
+// One consolidated read of the channel's closed-form properties, matching the *Params convention across the
+// modules: the stationary distribution, long-run loss rate, mean burst / clear-run lengths, the lag-1
+// correlation and whether the channel is effectively memoryless.
+function geParams(p, r, k = GE_DEF_K, h = GE_DEF_H) {
+  return {
+    p, r, k, h,
+    steadyState: geSteadyState(p, r),
+    lossRate: geLossRate(p, r, k, h),
+    burstMean: geBurstMean(r),
+    goodMean: geGoodMean(p),
+    correlation: geCorrelation(p, r),
+    memoryless: geIsMemoryless(p, r),
+  };
+}
+
 // mulberry32 PRNG, local to the module, for reproducible simulation in tests. NOT cryptographic.
 function geRng(seed) {
   let a = seed >>> 0;

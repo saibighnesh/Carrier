@@ -10,9 +10,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- Gilbert-Elliott bursty-channel model", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__GE = { geSteadyState, geLossRate, geBurstMean, geSimulate, geEstimate, geBlockLossStats, geCorrelation, geIsMemoryless };";
+  + "\nglobalThis.__GE = { geSteadyState, geLossRate, geBurstMean, geSimulate, geEstimate, geBlockLossStats, geCorrelation, geIsMemoryless, geParams };";
 new Function(src)();
-const { geSteadyState, geLossRate, geBurstMean, geSimulate, geEstimate, geBlockLossStats, geCorrelation, geIsMemoryless } = globalThis.__GE;
+const { geSteadyState, geLossRate, geBurstMean, geSimulate, geEstimate, geBlockLossStats, geCorrelation, geIsMemoryless, geParams } = globalThis.__GE;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -89,6 +89,17 @@ t("higher lambda means a wider gap over the equal-mean IID variance", () => {
   assert.ok(geCorrelation(0.01, 0.1) > geCorrelation(0.1, 0.5), "sticky has the larger lambda");
   assert.ok(sticky > mild, `stickier channel should have the wider variance gap: ${sticky.toFixed(2)} vs ${mild.toFixed(2)}`);
   assert.ok(mild >= 1 - 0.1, `mild gap should be at least ~binomial: ${mild.toFixed(2)}`);
+});
+
+t("geParams consolidates the closed-form reads", () => {
+  const p = 0.05, r = 0.3;
+  const g = geParams(p, r);
+  assert.deepEqual(g.steadyState, geSteadyState(p, r));
+  assert.equal(g.lossRate, geLossRate(p, r));
+  assert.equal(g.burstMean, geBurstMean(r));
+  assert.equal(g.correlation, geCorrelation(p, r));
+  assert.equal(g.memoryless, geIsMemoryless(p, r));
+  assert.equal(geParams(0.5, 0.5).memoryless, true, "p+r=1 is memoryless");
 });
 
 console.log(`\n${pass} passed`);
