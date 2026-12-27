@@ -1545,6 +1545,9 @@ function parsePlain(bytes){
   const mime = new TextDecoder().decode(bytes.subarray(MIMELEN_FIELD, MIMELEN_FIELD + mlen));
   return { mime, img: bytes.subarray(MIMELEN_FIELD + mlen) };
 }
+// Human-readable decode of a flags byte: which protections the payload carries. headerFlags returns this
+// byte; flagsDescribe turns it into named booleans for diagnostics and UI.
+const flagsDescribe = flags => ({ encrypted: !!(flags & FLAG_ENCRYPTED), crc32: !!(flags & FLAG_CRC32) });
 // PBKDF2 work factor, deliberately high to slow passphrase brute-force (the cost is detailed at
 // deriveKey's callers). Both sides must use the same count or they derive different keys, so name it once.
 const PBKDF2_ITERATIONS = 250000;
