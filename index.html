@@ -826,6 +826,9 @@ function denseByteLength(text){
   if(!Number.isInteger(n) || n < 0) throw new Error("This message is truncated — some characters are missing.");
   return n;
 }
+// Non-throwing guard: true iff `text` is a well-formed Compact-v1 payload (valid header + a length the
+// decoder accepts). Mirrors dense2IsValid for v2.
+const denseIsValid = text => { try { return denseByteLength(text) >= 0; } catch { return false; } };
 function denseToBytes(text){
   const n = denseByteLength(text);
   const out = new Uint8Array(n);
