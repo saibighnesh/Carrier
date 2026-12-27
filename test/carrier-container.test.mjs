@@ -24,11 +24,11 @@ const src = [
   slice("/* ---------- CRC-32", "/* ---------- Reed-Solomon"),
   slice("/* ---------- Reed-Solomon", "/* ---------- container (mime"),
   slice("/* ---------- container (mime", "/* ---------- compression ---------- */"),
-  "globalThis.__api = { pack, unpack, crc32, chunkify, reassemble, FLAG_CRC32, FLAG_ENCRYPTED, flagsDescribe, setLimit: v => { msgLimit = v; } };",
+  "globalThis.__api = { pack, unpack, crc32, chunkify, reassemble, FLAG_CRC32, FLAG_ENCRYPTED, flagsDescribe, hasMagic, setLimit: v => { msgLimit = v; } };",
 ].join("\n");
 
 new Function(src)();
-const { pack, unpack, crc32, chunkify, reassemble, FLAG_CRC32, FLAG_ENCRYPTED, flagsDescribe, setLimit } = globalThis.__api;
+const { pack, unpack, crc32, chunkify, reassemble, FLAG_CRC32, FLAG_ENCRYPTED, flagsDescribe, hasMagic, setLimit } = globalThis.__api;
 
 const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const bytesToB64 = bytes => btoa(String.fromCharCode(...bytes));
@@ -119,6 +119,14 @@ await t("chunkify keeps every part under the limit at 6-digit part counts", asyn
   assert.ok(chunks.length > 99999, `expected 6-digit part count, got ${chunks.length}`);
   for (const c of chunks) assert.ok(c.length <= 160, `chunk over the limit: ${c.length} — "${c}"`);
   setLimit(60000);
+});
+
+await t("hasMagic: true for a real packed payload, false for junk / short input", async () => {
+  const b64 = await pack(img, "image/webp", "");
+  assert.ok(hasMagic(b64ToBytes(b64)), "a packed payload begins with MAGIC");
+  assert.ok(!hasMagic(Uint8Array.from([0x50, 0x58, 0x54])), "a buffer shorter than MAGIC");
+  assert.ok(!hasMagic(Uint8Array.from([1, 2, 3, 4, 5])), "junk bytes");
+  assert.ok(!hasMagic(Uint8Array.from([])), "empty buffer");
 });
 
 await t("flagsDescribe decodes the flags byte into named booleans", () => {
