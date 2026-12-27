@@ -34,6 +34,11 @@ const geGoodMean = p => p <= 0 ? Infinity : 1 / p;    // expected consecutive st
 const geCorrelation = (p, r) => 1 - p - r;
 const geIsMemoryless = (p, r) => geCorrelation(p, r) === 0;
 
+// Valid parameters: p,r (per-step transition chances) and k,h (loss probabilities) must all lie in [0,1].
+// A guard a caller can run before trusting the closed-form stats.
+const geIsValidParams = (p, r, k = GE_DEF_K, h = GE_DEF_H) =>
+  [p, r, k, h].every(v => typeof v === "number" && v >= 0 && v <= 1);
+
 // One consolidated read of the channel's closed-form properties, matching the *Params convention across the
 // modules: the stationary distribution, long-run loss rate, mean burst / clear-run lengths, the lag-1
 // correlation and whether the channel is effectively memoryless.

@@ -10,9 +10,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 
 const src = slice("/* ---------- Gilbert-Elliott bursty-channel model", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__GE = { geSteadyState, geLossRate, geBurstMean, geSimulate, geEstimate, geBlockLossStats, geCorrelation, geIsMemoryless, geParams };";
+  + "\nglobalThis.__GE = { geSteadyState, geLossRate, geBurstMean, geSimulate, geEstimate, geBlockLossStats, geCorrelation, geIsMemoryless, geParams, geIsValidParams };";
 new Function(src)();
-const { geSteadyState, geLossRate, geBurstMean, geSimulate, geEstimate, geBlockLossStats, geCorrelation, geIsMemoryless, geParams } = globalThis.__GE;
+const { geSteadyState, geLossRate, geBurstMean, geSimulate, geEstimate, geBlockLossStats, geCorrelation, geIsMemoryless, geParams, geIsValidParams } = globalThis.__GE;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -100,6 +100,11 @@ t("geParams consolidates the closed-form reads", () => {
   assert.equal(g.correlation, geCorrelation(p, r));
   assert.equal(g.memoryless, geIsMemoryless(p, r));
   assert.equal(geParams(0.5, 0.5).memoryless, true, "p+r=1 is memoryless");
+});
+
+t("geIsValidParams accepts probabilities in [0,1], rejects out-of-range/non-numbers", () => {
+  assert.ok(geIsValidParams(0, 0) && geIsValidParams(0.05, 0.3) && geIsValidParams(1, 1) && geIsValidParams(0.1, 0.2, 0.3, 0.9));
+  assert.ok(!geIsValidParams(-0.1, 0.5) && !geIsValidParams(0.5, 1.2) && !geIsValidParams(0.5, 0.5, 0, 2) && !geIsValidParams("x", 0.5));
 });
 
 console.log(`\n${pass} passed`);
