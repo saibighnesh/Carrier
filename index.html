@@ -1548,6 +1548,9 @@ function parsePlain(bytes){
 // Human-readable decode of a flags byte: which protections the payload carries. headerFlags returns this
 // byte; flagsDescribe turns it into named booleans for diagnostics and UI.
 const flagsDescribe = flags => ({ encrypted: !!(flags & FLAG_ENCRYPTED), crc32: !!(flags & FLAG_CRC32) });
+// Byte-level MAGIC check: true iff a decoded buffer begins with the "PXT1" container header. unpack does this
+// before parsing; hasMagic exposes it as a guard so a caller can test a buffer without the throw.
+const hasMagic = bytes => bytes.length >= MAGIC.length && MAGIC.every((b, i) => bytes[i] === b);
 // PBKDF2 work factor, deliberately high to slow passphrase brute-force (the cost is detailed at
 // deriveKey's callers). Both sides must use the same count or they derive different keys, so name it once.
 const PBKDF2_ITERATIONS = 250000;
