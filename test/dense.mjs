@@ -5,8 +5,8 @@ const HTML = fileURLToPath(new URL("../index.html", import.meta.url));
 import assert from "node:assert/strict";
 const html = readFileSync(HTML, "utf8");
 const a = html.indexOf("/* ---------- dense text encoding"), b = html.indexOf("/* ---------- CRC-32");
-new Function(html.slice(a,b) + "\nglobalThis.__D = { bytesToDense, denseToBytes, denseCharCount, b64CharCount, DENSE_BASE };")();
-const { bytesToDense, denseToBytes, denseCharCount, b64CharCount, DENSE_BASE } = globalThis.__D;
+new Function(html.slice(a,b) + "\nglobalThis.__D = { bytesToDense, denseToBytes, denseByteLength, denseIsValid, denseCharCount, b64CharCount, DENSE_BASE };")();
+const { bytesToDense, denseToBytes, denseByteLength, denseIsValid, denseCharCount, b64CharCount, DENSE_BASE } = globalThis.__D;
 
 let pass = 0; const t=(n,f)=>{f();console.log("  ok  "+n);pass++;};
 
@@ -84,6 +84,26 @@ t("the length header disambiguates tails that share a character count", () => {
   assert.notEqual(two[0], three[0], "headers must differ");
   assert.equal(denseToBytes(two).length, 2);
   assert.equal(denseToBytes(three).length, 3);
+});
+
+t("denseByteLength equals the true byte count without decoding (every length 0..300)", () => {
+  for (let n = 0; n <= 300; n++) {
+    const bytes = new Uint8Array(n).map((_, i) => (i * 29 + 7) & 0xff);
+    const text = bytesToDense(bytes);
+    assert.equal(denseByteLength(text), n, `n=${n}`);
+    assert.equal(denseToBytes(text).length, n, `decode agrees n=${n}`);
+  }
+  assert.throws(() => denseByteLength(""), /Empty/);
+});
+
+t("denseIsValid: true for real payloads, false for empty/truncated", () => {
+  for (const n of [0, 1, 2, 5, 30]) {
+    const text = bytesToDense(new Uint8Array(n).map((_, i) => (i * 13 + 3) & 0xff));
+    assert.ok(denseIsValid(text), `valid n=${n}`);
+  }
+  assert.ok(!denseIsValid(""), "empty invalid");
+  const good = bytesToDense(new Uint8Array(30).map((_, i) => i & 0xff));
+  assert.ok(!denseIsValid(good.slice(0, good.length - 1)), "dropped char invalid");
 });
 
 console.log(`\n${pass} passed`);
