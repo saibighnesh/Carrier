@@ -51,7 +51,9 @@ function bytesToDense(bytes){
 }
 // Dense text -> bytes. Validates every symbol: a payload that reached here through a client that rewrote
 // even one character must fail loudly rather than decode into plausible rubbish.
-function denseToBytes(text){
+// O(1) byte count of a dense-v1 payload from its length + header remainder, without decoding it — the
+// decoder's own inverse, factored out so the two can never disagree (mirrors dense2ByteLength for v2).
+function denseByteLength(text){
   if(!text.length) throw new Error("Empty message.");
   const r = text.charCodeAt(0) - DENSE_BASE - DENSE_HDR;
   if(r < 0 || r >= DENSE_CYCLE_BYTES) throw new Error("This message's header is damaged.");
@@ -61,6 +63,10 @@ function denseToBytes(text){
           : r === 1 ? ((c - 1) / DENSE_CYCLE_CHARS) * DENSE_CYCLE_BYTES + 1
           :           (c / DENSE_CYCLE_CHARS) * DENSE_CYCLE_BYTES - 1;
   if(!Number.isInteger(n) || n < 0) throw new Error("This message is truncated — some characters are missing.");
+  return n;
+}
+function denseToBytes(text){
+  const n = denseByteLength(text);
   const out = new Uint8Array(n);
   let acc = 0, nbits = 0, o = 0;
   for(let i=DENSE_HDR_CHARS;i<text.length;i++){
