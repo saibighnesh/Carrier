@@ -1,0 +1,80 @@
+// CarrierPix-Lossless: bit-exact round-trip in both modes, correct mode selection, strong ratio on flat content.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url)), "utf8");
+const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
+const src = slice("/* ---------- rANS entropy coder", "/* ---------- Reed-Muller")
+  + slice("/* ---------- CarrierPix-Lossless (CPXL)", "/* ---------- SEND ui ---------- */")
+  + "\nglobalThis.__L = { cpxlEncode, cpxlDecode, cpxlParams };";
+new Function(src)();
+const { cpxlEncode, cpxlDecode, cpxlParams } = globalThis.__L;
+
+let pass = 0;
+const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
+const exact = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+const rng = (seed) => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+const modeOf = s => s[8];   // byte 8 after magic(4)+w(2)+h(2)
+
+// a few-colour "screenshot": flat background, bars, a boxed region — the codec's target domain
+function screenshot(w, h) {
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  const cols = [[20, 24, 32], [230, 232, 238], [60, 130, 240], [240, 80, 70]];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let c = 0;
+    if (y % 16 < 2) c = 1;                                  // horizontal rules
+    if (x > w * 0.1 && x < w * 0.4 && y > h * 0.2 && y < h * 0.5) c = 2;   // a panel
+    if (x > w * 0.5 && x < w * 0.9 && y > h * 0.6 && y < h * 0.8) c = 3;   // a button
+    const o = (y * w + x) * 4; rgba[o] = cols[c][0]; rgba[o + 1] = cols[c][1]; rgba[o + 2] = cols[c][2]; rgba[o + 3] = 255;
+  }
+  return rgba;
+}
+// a full-colour photo-like image (forces truecolor mode)
+function photo(w, h, seed) {
+  const rnd = rng(seed); const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let p = 0; p < w * h; p++) { const o = p * 4; rgba[o] = rnd() * 256; rgba[o + 1] = rnd() * 256; rgba[o + 2] = rnd() * 256; rgba[o + 3] = 255; }
+  return rgba;
+}
+
+t("bit-exact round-trip on a few-colour screenshot (palette mode)", () => {
+  const w = 128, h = 96, img = screenshot(w, h);
+  const enc = cpxlEncode(img, w, h);
+  assert.equal(modeOf(enc), 0, "should pick PALETTE mode");
+  const dec = cpxlDecode(enc);
+  assert.equal(dec.width, w); assert.equal(dec.height, h);
+  assert.ok(exact(dec.rgba, img), "decoded pixels must be identical");
+});
+
+t("bit-exact round-trip on a many-colour photo (truecolor mode)", () => {
+  const w = 64, h = 64, img = photo(w, h, 0xC0DEC);
+  const enc = cpxlEncode(img, w, h);
+  assert.equal(modeOf(enc), 1, "should pick TRUECOLOR mode");
+  assert.ok(exact(cpxlDecode(enc).rgba, img), "decoded pixels must be identical");
+});
+
+t("bit-exact for edge shapes: 1x1, single row, single column, single colour", () => {
+  for (const [w, h] of [[1, 1], [37, 1], [1, 41], [50, 50]]) {
+    const img = new Uint8ClampedArray(w * h * 4);
+    for (let p = 0; p < w * h; p++) { const o = p * 4; img[o] = 77; img[o + 1] = 88; img[o + 2] = 99; img[o + 3] = 255; }
+    assert.ok(exact(cpxlDecode(cpxlEncode(img, w, h)).rgba, img), `flat ${w}x${h}`);
+  }
+});
+
+t("bit-exact at exactly 256 colours (palette boundary) and 257 (truecolor)", () => {
+  const w = 64, h = 16;
+  // distinct colours across two bytes so none collide under a single-byte wrap (v=256 must differ from v=0)
+  const mk = colours => { const img = new Uint8ClampedArray(w * h * 4); for (let p = 0; p < w * h; p++) { const v = p % colours, o = p * 4; img[o] = v & 0xff; img[o + 1] = (v >> 8) & 0xff; img[o + 2] = 130; img[o + 3] = 255; } return img; };
+  const e256 = cpxlEncode(mk(256), w, h); assert.equal(modeOf(e256), 0, "256 colours = palette");
+  assert.ok(exact(cpxlDecode(e256).rgba, mk(256)));
+  const e257 = cpxlEncode(mk(257), w, h); assert.equal(modeOf(e257), 1, "257 colours = truecolor");
+  assert.ok(exact(cpxlDecode(e257).rgba, mk(257)));
+});
+
+t("compresses flat/low-colour content to a small fraction of raw RGBA", () => {
+  const w = 256, h = 256, img = screenshot(w, h);
+  const enc = cpxlEncode(img, w, h);
+  assert.ok(enc.length < w * h * 4 * 0.05, `screenshot ${enc.length}B should be < 5% of raw ${w * h * 4}B`);
+  assert.deepEqual(cpxlParams(), { magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS", paletteCutoff: 256 });
+});
+
+console.log(`\n${pass} passed`);
