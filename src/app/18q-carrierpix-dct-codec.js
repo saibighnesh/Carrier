@@ -73,6 +73,7 @@ function cpxReadSLEB(bytes, pos) {
 // record count as a byte; a record with value 0 is a pure zero-run filler (used when a run exceeds 255).
 function cpxEncodePlane(plane, pw, ph, qtable, tokens) {
   const block = new Float64Array(64);
+  let prevDC = 0;   // DC differential coding: adjacent blocks' DC terms are correlated, so code the delta
   for (let by = 0; by < ph; by += 8) for (let bx = 0; bx < pw; bx += 8) {
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) block[y * 8 + x] = plane[(by + y) * pw + (bx + x)];
     const c = cpxFDCT(block);
@@ -80,6 +81,7 @@ function cpxEncodePlane(plane, pw, ph, qtable, tokens) {
     for (let i = 0; i < 64; i++) q[i] = Math.round(c[i] / qtable[i]);
     const zz = new Int32Array(64);
     for (let i = 0; i < 64; i++) zz[i] = q[CPX_ZIGZAG[i]];
+    const dc = zz[0]; zz[0] = dc - prevDC; prevDC = dc;   // store DC as difference from the previous block
     let last = 63; while (last >= 0 && zz[last] === 0) last--;
     const recs = [];
     let run = 0;
@@ -97,11 +99,13 @@ function cpxEncodePlane(plane, pw, ph, qtable, tokens) {
 function cpxDecodePlane(bytes, pos, pw, ph, qtable) {
   const plane = new Float64Array(pw * ph);
   const coeff = new Float64Array(64);
+  let prevDC = 0;
   for (let by = 0; by < ph; by += 8) for (let bx = 0; bx < pw; bx += 8) {
     const zz = new Int32Array(64);
     const nrec = bytes[pos.i++];
     let idx = 0;
     for (let r = 0; r < nrec; r++) { const run = bytes[pos.i++]; const val = cpxReadSLEB(bytes, pos); idx += run; if (val !== 0) zz[idx++] = val; }
+    zz[0] += prevDC; prevDC = zz[0];   // undo DC differential coding
     for (let i = 0; i < 64; i++) coeff[CPX_ZIGZAG[i]] = zz[i] * qtable[i];
     const spatial = cpxIDCT(coeff);
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) plane[(by + y) * pw + (bx + x)] = spatial[y * 8 + x];
@@ -109,22 +113,36 @@ function cpxDecodePlane(bytes, pos, pw, ph, qtable) {
   return plane;
 }
 
-// Encode RGBA bytes (width*height*4) to a CPX byte stream. Lossy, quality 1..100. 4:4:4 (no chroma subsample).
+// Plane dimensions (padded to multiples of 8) for a given image size, luma full-res and chroma half-res.
+const cpxLumaDims = (w, h) => [Math.ceil(w / 8) * 8, Math.ceil(h / 8) * 8];
+const cpxChromaDims = (w, h) => [Math.ceil(Math.ceil(w / 2) / 8) * 8, Math.ceil(Math.ceil(h / 2) / 8) * 8];
+
+const cpxLuma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+const cpxCb = (r, g, b) => -0.168736 * r - 0.331264 * g + 0.5 * b;
+const cpxCr = (r, g, b) => 0.5 * r - 0.418688 * g - 0.081312 * b;
+
+// Encode RGBA bytes (width*height*4) to a CPX byte stream. Lossy, quality 1..100, 4:2:0 chroma subsampling.
 function cpxEncode(rgba, width, height, quality = 85) {
-  const pw = Math.ceil(width / 8) * 8, ph = Math.ceil(height / 8) * 8;
-  const Y = new Float64Array(pw * ph), Cb = new Float64Array(pw * ph), Cr = new Float64Array(pw * ph);
+  const [pw, ph] = cpxLumaDims(width, height), [cpw, cph] = cpxChromaDims(width, height);
+  const Y = new Float64Array(pw * ph);
   for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
     const sx = Math.min(x, width - 1), sy = Math.min(y, height - 1), o = (sy * width + sx) * 4;   // edge-replicate pad
-    const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2], d = y * pw + x;
-    Y[d] = (0.299 * r + 0.587 * g + 0.114 * b) - 128;
-    Cb[d] = -0.168736 * r - 0.331264 * g + 0.5 * b;
-    Cr[d] = 0.5 * r - 0.418688 * g - 0.081312 * b;
+    Y[y * pw + x] = cpxLuma(rgba[o], rgba[o + 1], rgba[o + 2]) - 128;
+  }
+  const Cb = new Float64Array(cpw * cph), Cr = new Float64Array(cpw * cph);
+  for (let cy = 0; cy < cph; cy++) for (let cx = 0; cx < cpw; cx++) {   // 4:2:0 — average each 2x2 source block
+    let sb = 0, sr = 0;
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+      const sx = Math.min(2 * cx + dx, width - 1), sy = Math.min(2 * cy + dy, height - 1), o = (sy * width + sx) * 4;
+      sb += cpxCb(rgba[o], rgba[o + 1], rgba[o + 2]); sr += cpxCr(rgba[o], rgba[o + 1], rgba[o + 2]);
+    }
+    Cb[cy * cpw + cx] = sb / 4; Cr[cy * cpw + cx] = sr / 4;
   }
   const ql = cpxScaleTable(CPX_QUANT_LUMA, quality), qc = cpxScaleTable(CPX_QUANT_CHROMA, quality);
   const tokens = [];
   cpxEncodePlane(Y, pw, ph, ql, tokens);
-  cpxEncodePlane(Cb, pw, ph, qc, tokens);
-  cpxEncodePlane(Cr, pw, ph, qc, tokens);
+  cpxEncodePlane(Cb, cpw, cph, qc, tokens);
+  cpxEncodePlane(Cr, cpw, cph, qc, tokens);
   const body = ransEncode(Uint8Array.from(tokens));
   const head = [...CPX_MAGIC, width & 0xff, (width >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff, quality & 0xff];
   const out = new Uint8Array(head.length + body.length);
@@ -137,15 +155,16 @@ function cpxDecode(stream) {
   for (let i = 0; i < 4; i++) if (stream[i] !== CPX_MAGIC[i]) throw new Error("cpx: bad magic");
   const width = stream[4] | (stream[5] << 8), height = stream[6] | (stream[7] << 8), quality = stream[8];
   const tokens = ransDecode(stream.subarray(9));
-  const pw = Math.ceil(width / 8) * 8, ph = Math.ceil(height / 8) * 8;
+  const [pw, ph] = cpxLumaDims(width, height), [cpw, cph] = cpxChromaDims(width, height);
   const ql = cpxScaleTable(CPX_QUANT_LUMA, quality), qc = cpxScaleTable(CPX_QUANT_CHROMA, quality);
   const pos = { i: 0 };
   const Y = cpxDecodePlane(tokens, pos, pw, ph, ql);
-  const Cb = cpxDecodePlane(tokens, pos, pw, ph, qc);
-  const Cr = cpxDecodePlane(tokens, pos, pw, ph, qc);
+  const Cb = cpxDecodePlane(tokens, pos, cpw, cph, qc);
+  const Cr = cpxDecodePlane(tokens, pos, cpw, cph, qc);
   const rgba = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const s = y * pw + x, o = (y * width + x) * 4, yy = Y[s] + 128, cb = Cb[s], cr = Cr[s];
+    const o = (y * width + x) * 4, yy = Y[y * pw + x] + 128;
+    const ci = (y >> 1) * cpw + (x >> 1), cb = Cb[ci], cr = Cr[ci];   // nearest-neighbour chroma upsample
     rgba[o] = yy + 1.402 * cr;
     rgba[o + 1] = yy - 0.344136 * cb - 0.714136 * cr;
     rgba[o + 2] = yy + 1.772 * cb;
@@ -154,4 +173,4 @@ function cpxDecode(stream) {
   return { rgba, width, height };
 }
 
-const cpxParams = () => ({ magic: "CPX1", block: 8, subsampling: "4:4:4", entropy: "rANS", lossy: true });
+const cpxParams = () => ({ magic: "CPX1", block: 8, subsampling: "4:2:0", entropy: "rANS", dcDifferential: true, lossy: true });

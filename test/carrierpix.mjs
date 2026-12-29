@@ -66,7 +66,7 @@ t("higher quality => larger stream and higher fidelity", () => {
   const lo = cpxEncode(img, w, h, 30), hi = cpxEncode(img, w, h, 95);
   assert.ok(hi.length > lo.length, `q95 (${hi.length}) should exceed q30 (${lo.length})`);
   assert.ok(psnr(img, cpxDecode(hi).rgba, w, h) > psnr(img, cpxDecode(lo).rgba, w, h), "q95 fidelity > q30");
-  assert.deepEqual(cpxParams(), { magic: "CPX1", block: 8, subsampling: "4:4:4", entropy: "rANS", lossy: true });
+  assert.deepEqual(cpxParams(), { magic: "CPX1", block: 8, subsampling: "4:2:0", entropy: "rANS", dcDifferential: true, lossy: true });
 });
 
 console.log(`\n${pass} passed`);
