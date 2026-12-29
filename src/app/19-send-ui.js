@@ -195,9 +195,13 @@ async function refresh(){
   // a panel to show it in — no point minting a blob no one can see, or writing into a hidden #thumb.
   if(thumbKey !== imgKey && sendVisible()){
     if(thumbUrl) URL.revokeObjectURL(thumbUrl);
-    const blob = new Blob([img], {type:srcMime});
+    // a CPXL payload is our internal codec, not something the browser can render — decode it to a PNG for
+    // the preview (and for the click-to-zoom, which mints its own URL from lastPreviewBytes)
+    let pvBytes = img, pvMime = srcMime;
+    if(srcMime === CPXL_MIME){ const disp = await cpxlToDisplay(img); if(stale()) return; pvBytes = disp.bytes; pvMime = disp.mime; }
+    const blob = new Blob([pvBytes], {type:pvMime});
     thumbUrl = URL.createObjectURL(blob);
-    lastPreviewBytes = img; lastPreviewMime = srcMime;   // keep the bytes so a zoom can mint its own URL
+    lastPreviewBytes = pvBytes; lastPreviewMime = pvMime;   // keep the bytes so a zoom can mint its own URL
     $("#thumb").src = thumbUrl;
     thumbKey = imgKey;
   }
