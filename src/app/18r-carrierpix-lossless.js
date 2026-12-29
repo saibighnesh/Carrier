@@ -50,6 +50,11 @@ function cpxlPalette(rgba, w, h) {
   return seen;
 }
 
+// Fast guard for the send pipeline: true iff the image fits palette mode (<=256 colours) — the case where
+// CPXL reliably beats WebP. The colour scan early-exits at 257, so a photo costs one cheap O(pixels) pass and
+// is never run through the expensive truecolor path.
+const cpxlCanPalette = (rgba, w, h) => cpxlPalette(rgba, w, h) !== null;
+
 function cpxlU16(arr, v) { arr.push(v & 0xff, (v >> 8) & 0xff); }
 
 // Encode RGBA bytes to a CPXL stream. Lossless. Picks palette mode when the image has <=256 distinct colours.

@@ -2,6 +2,11 @@
 // the two mime types the canvas encoder produces — webp first, jpeg as the universal fallback. Named once
 // so the request type, the accepted-blob check, and srcMime can't disagree.
 const WEBP_MIME = "image/webp", JPEG_MIME = "image/jpeg";
+// our own lossless codec's payload mime (10 bytes, same length as WEBP_MIME so the autofit budget's
+// MIME_LEN_EST still holds). Carrier-internal, never a browser-native type: the send pipeline may pick it
+// when CPXL beats WebP on a low-colour image, and the receiver decodes it back to a PNG before display, so
+// it deliberately is NOT in ALLOWED_IMG (that guard only ever sees the decoded PNG).
+const CPXL_MIME = "image/cpxl";
 let srcImage = null, srcMime = WEBP_MIME, handling = false, loadToken = 0;
 // Shared by every stale-pass guard below (refresh, autoFit, the autofit click handler): a Start-over
 // followed immediately by loading a DIFFERENT image bumps loadToken and reassigns srcImage, so `!srcImage`
@@ -75,8 +80,32 @@ function detectAlpha(img){
 const QUALITY_SCALE = 100;   // quality is a 0..100 percentage (the slider picks 20..92 of it); canvas wants the 0..1 fraction
 async function compressOnce(maxDim, quality){
   const cv = drawScaled(srcImage, maxDim);
-  const blob = await encodeCanvas(cv, quality/QUALITY_SCALE);
-  return Object.assign(new Uint8Array(await blob.arrayBuffer()), {_w: cv._w, _h: cv._h});
+  const blob = await encodeCanvas(cv, quality/QUALITY_SCALE);   // sets srcMime to the WebP/JPEG it produced
+  const webp = Object.assign(new Uint8Array(await blob.arrayBuffer()), {_w: cv._w, _h: cv._h});
+  // Best-of-both: on a low-colour image (screenshot, UI, diagram, line art) our own lossless CPXL often
+  // beats WebP outright — and being lossless, it is also higher quality. Only attempt it when a palette
+  // fits (cpxlCanPalette is a fast colour scan that early-exits at 257), so a photo pays one cheap pass and
+  // never routes through the expensive truecolor path. When CPXL is smaller it becomes the wire payload and
+  // srcMime flips to CPXL_MIME; the receiver decodes it back to a PNG before display. getImageData can
+  // throw on a tainted canvas — fall back to WebP silently if so.
+  try {
+    const rgba = cv.getContext("2d").getImageData(0, 0, cv._w, cv._h).data;
+    if(cpxlCanPalette(rgba, cv._w, cv._h)){
+      const cpxl = cpxlEncode(rgba, cv._w, cv._h);
+      if(cpxl.length < webp.length){ srcMime = CPXL_MIME; return Object.assign(cpxl, {_w: cv._w, _h: cv._h}); }
+    }
+  } catch {}
+  return webp;
+}
+// Decode a CPXL wire payload back to a browser-renderable PNG (bytes + mime). Used by both the send-side
+// preview and the receive-side reveal so our internal codec is turned into a native image at exactly one
+// place on each path. Browser-only (needs a canvas); never reached by the Node test harness.
+async function cpxlToDisplay(bytes){
+  const { rgba, width, height } = cpxlDecode(bytes);
+  const cv = document.createElement("canvas"); cv.width = width; cv.height = height;
+  cv.getContext("2d").putImageData(new ImageData(rgba, width, height), 0, 0);
+  const png = await new Promise(r => cv.toBlob(r, "image/png"));
+  return { bytes: new Uint8Array(await png.arrayBuffer()), mime: "image/png" };
 }
 // binary-search iterations per dimension rung — used as both the loop bound and the progress total, so
 // name it once rather than let the two 7s drift apart.

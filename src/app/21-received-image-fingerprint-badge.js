@@ -214,7 +214,11 @@ async function doReveal(){
     if(r.missing.length){ note.className="note err";
       note.textContent = `Missing ${missingList(r)} — paste the remaining message(s) first.`; return; }
     snapshot = r.s;   // the exact payload we're about to decrypt
-    const { mime, img, verified } = await unpack(r.s, pwValue("rpass"));   // raw value (no trim) — must match the sender's exactly, whitespace included
+    let { mime, img, verified } = await unpack(r.s, pwValue("rpass"));   // raw value (no trim) — must match the sender's exactly, whitespace included
+    // CPXL is our own lossless codec, not a browser-native image — decode it back to a PNG here, before the
+    // usual ALLOWED_IMG / blob / display path, so everything downstream (allowlist, blob, caption, save,
+    // fingerprint) is unchanged and only ever sees a native raster type.
+    if(mime === CPXL_MIME){ const disp = await cpxlToDisplay(img); img = disp.bytes; mime = disp.mime; }
     // a locked reveal awaits 250k-round PBKDF2 (~1-2 s on a phone). If the user edited the inbox or left
     // Receive mode during that window, this result now describes a stale message — showing it would put a
     // different image on screen than the "Ready to reveal" progress line (and, mid mode-switch, leak a live
