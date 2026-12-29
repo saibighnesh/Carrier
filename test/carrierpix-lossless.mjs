@@ -6,9 +6,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 const src = slice("/* ---------- rANS entropy coder", "/* ---------- Reed-Muller")
   + slice("/* ---------- CarrierPix-Lossless (CPXL)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__L = { cpxlEncode, cpxlDecode, cpxlParams };";
+  + "\nglobalThis.__L = { cpxlEncode, cpxlDecode, cpxlParams, CPXL_MAGIC };";
 new Function(src)();
-const { cpxlEncode, cpxlDecode, cpxlParams } = globalThis.__L;
+const { cpxlEncode, cpxlDecode, cpxlParams, CPXL_MAGIC } = globalThis.__L;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -68,6 +68,22 @@ t("bit-exact at exactly 256 colours (palette boundary) and 257 (truecolor)", () 
   assert.ok(exact(cpxlDecode(e256).rgba, mk(256)));
   const e257 = cpxlEncode(mk(257), w, h); assert.equal(modeOf(e257), 1, "257 colours = truecolor");
   assert.ok(exact(cpxlDecode(e257).rgba, mk(257)));
+});
+
+t("rejects malicious headers before allocating (decompression-bomb guard)", () => {
+  // a tiny payload claiming huge dimensions must be rejected, not allocated
+  const bomb = Uint8Array.from([...CPXL_MAGIC, 0xff, 0xff, 0xff, 0xff, 0, 0, 1, 1, 1, 1]);   // 65535x65535
+  assert.throws(() => cpxlDecode(bomb), /dimensions|too large/);
+  // zero dimension
+  assert.throws(() => cpxlDecode(Uint8Array.from([...CPXL_MAGIC, 0, 0, 10, 0, 0])), /dimensions/);
+  // unknown mode
+  assert.throws(() => cpxlDecode(Uint8Array.from([...CPXL_MAGIC, 8, 0, 8, 0, 9])), /unknown mode/);
+  // truncated header
+  assert.throws(() => cpxlDecode(Uint8Array.from([...CPXL_MAGIC, 8, 0])), /truncated/);
+  // valid dimensions but residual length lies (claims fewer indices than width*height)
+  const real = cpxlEncode((() => { const a = new Uint8ClampedArray(64 * 64 * 4); for (let p = 0; p < 64 * 64; p++) { a[p*4]=p&63; a[p*4+3]=255; } return a; })(), 64, 64);
+  const tampered = Uint8Array.from(real); tampered[4] = 32;   // claim width 32 but residual is for 64x64
+  assert.throws(() => cpxlDecode(tampered), /length mismatch/);
 });
 
 t("compresses flat/low-colour content to a small fraction of raw RGBA", () => {
