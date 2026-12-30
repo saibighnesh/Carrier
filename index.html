@@ -106,8 +106,21 @@
   #thumb:hover{border-color:var(--send)}
   .recv #rimg:focus-visible{outline-color:var(--recv)}
   #rimg:hover{border-color:var(--recv)}
-  .drop strong{color:var(--ink);font-weight:500}
-  .drop small{display:block;margin-top:6px;color:var(--faint);font-size:12px}
+  .drop strong{color:var(--ink);font-weight:500;display:block;margin-bottom:12px}
+  .drop #pick{margin:0 auto;display:inline-flex}
+  .drop small{display:block;margin-top:10px;color:var(--faint);font-size:12px}
+  /* Advanced options are hidden until the toggle is opened, so the first thing a new user sees after
+     dropping an image is just the preview, Quality mode, Chat app and the one-tap presets/Auto-fit. */
+  .advtoggle{
+    width:100%;background:none;border:1px solid var(--line);border-radius:var(--r);color:var(--muted);
+    font:inherit;font-size:13px;padding:8px 12px;cursor:pointer;text-align:left;transition:.15s;
+    display:flex;align-items:center;justify-content:space-between;margin-bottom:4px
+  }
+  .advtoggle:hover{border-color:var(--send);color:var(--ink)}
+  .advtoggle:focus-visible{outline:2px solid var(--send);outline-offset:2px}
+  .advtoggle .chev{transition:transform .15s}
+  .advtoggle[aria-expanded="true"] .chev{transform:rotate(180deg)}
+  .controls:not(.show-adv) .adv{display:none}
   .drop kbd,.kbdhint kbd{font-family:var(--mono);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--muted);box-shadow:0 1px 0 var(--line);font-weight:500}
   .drop kbd{font-size:11px;background:var(--panel);white-space:nowrap}
 
@@ -338,8 +351,9 @@ if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.
       <span class="lbl" id="dropPanelLabel">1 · Pick an image</span>
       <span id="dropHint" class="sr-only">Accepts JPG, PNG, WebP, GIF and AVIF. BMP, HEIC and HEIF can be chosen but only open if your browser can decode them.</span>
       <div class="drop" id="drop" tabindex="0" role="button" aria-controls="file" aria-errormessage="dropErr" aria-label="Choose an image" aria-describedby="dropHint dropErr" aria-keyshortcuts="Control+V Meta+V" title="Drop an image here, click to browse, or paste with Ctrl/Cmd+V">
-        <strong>Drop an image here</strong>, click to choose, or paste with <kbd>Ctrl/Cmd+V</kbd>
-        <small>JPG · PNG · WebP · GIF · AVIF — plus BMP/HEIC if your browser reads them — gets compressed to fit the text pipe</small>
+        <strong>Drop an image here</strong>
+        <button type="button" class="btn amber" id="pick" aria-label="Choose an image file to send">Choose image</button>
+        <small>or drag &amp; drop, or paste with <kbd>Ctrl/Cmd+V</kbd> · JPG · PNG · WebP · GIF</small>
       </div>
       <!-- extensions listed alongside image/*: accept filters the dialog by the SAME MIME mapping that
            produces an empty File.type, so a file the OS can't map was greyed out in the picker and
@@ -353,13 +367,14 @@ if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.
       <div class="preview">
         <img id="thumb" alt="Compressed preview" title="Live preview at the current quality and size — click to open full size in a new tab" draggable="false" loading="eager" decoding="async" width="160" height="160" tabindex="0" role="button" aria-label="Open the compressed preview full size in a new tab">
         <div class="controls">
-          <div class="row">
+          <button type="button" class="advtoggle" id="advToggle" aria-expanded="false" aria-label="Show advanced options" title="Quality slider, max size, Compact, Shrink and Recovery — fine-tuning most sends don't need">Advanced options <span class="chev" aria-hidden="true">▾</span></button>
+          <div class="row adv">
             <label for="quality">Quality</label>
             <input type="range" id="quality" min="20" max="92" value="70" step="1" autocomplete="off" aria-describedby="qualityHint" title="Higher quality = sharper image but more text to send">
             <span id="qualityHint" class="sr-only">Higher quality is sharper but sends more text.</span>
             <output id="qval" for="quality" aria-hidden="true" translate="no" title="Current quality — higher is sharper but sends more text"></output>
           </div>
-          <div class="row">
+          <div class="row adv">
             <label for="maxdim">Max size</label>
             <select id="maxdim" autocomplete="off" aria-describedby="maxdimHint" title="Caps the longest edge in pixels — smaller means less text to send">
               <option value="1280">1280 px</option>
@@ -389,7 +404,7 @@ if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.
             <span id="chatLimitCustomHint" class="sr-only">Characters per message for an app not in the list above. Not saved between visits — pick a listed app instead if you want this remembered.</span>
           </div>
           <p class="note warn hidden" id="chatLimitCustomErr" role="status"></p>
-          <div class="row">
+          <div class="row adv">
             <label for="compact">Compact</label>
             <select id="compact" autocomplete="off" aria-controls="compactNote" aria-describedby="compactHint" title="Packs 14 bits into each character instead of Base64's 6 — less than half the text — but only where the app counts characters">
               <option value="b64" selected>Off — universal</option>
@@ -397,16 +412,16 @@ if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.
             </select>
             <span id="compactHint" class="sr-only">Halves the message count on apps that count characters. Both sides need a version of Carrier that understands it, and it makes SMS worse rather than better.</span>
           </div>
-          <p class="note hidden" id="compactNote" style="margin-top:2px"></p>
+          <p class="note hidden adv" id="compactNote" style="margin-top:2px"></p>
           <div class="row">
-            <label for="qmode">Quality</label>
+            <label for="qmode">Mode</label>
             <select id="qmode" autocomplete="off" aria-describedby="qmodeHint" title="Fit to chat downsizes the image so it sends in as few messages as possible. Original keeps the full resolution and sends it losslessly where that stays small (screenshots, diagrams) or visually lossless otherwise (photos) — more messages, but the received image matches what you sent.">
               <option value="fit" selected>Fit to chat — fewest messages</option>
               <option value="original">Original — full size &amp; quality</option>
             </select>
             <span id="qmodeHint" class="sr-only">Fit to chat downsizes the image to send in as few messages as possible. Original keeps native resolution and sends it losslessly when that is small (screenshots, diagrams) or visually lossless otherwise (photos); the quality and size controls above don't apply in Original mode, and a photo may take many messages.</span>
           </div>
-          <div class="row">
+          <div class="row adv">
             <label for="shrink">Shrink</label>
             <select id="shrink" autocomplete="off" aria-describedby="shrinkHint" title="Uses Carrier's own lossless codec when it beats WebP (screenshots, diagrams, flat colour) — far fewer messages, identical pixels. Turn off to always send WebP, which any Carrier version can open.">
               <option value="on" selected>On — smaller for screenshots</option>
@@ -414,7 +429,7 @@ if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.
             </select>
             <span id="shrinkHint" class="sr-only">When on, a low-colour image is sent with Carrier's own lossless codec if that is smaller than WebP — many fewer messages, byte-identical pixels. The recipient needs this version or newer; turn off to always send WebP, which older Carrier versions can open.</span>
           </div>
-          <div class="row">
+          <div class="row adv">
             <label for="recovery">Recovery</label>
             <select id="recovery" autocomplete="off" aria-controls="lossNote" aria-describedby="recoveryHint" title="Adds extra parts so the recipient can rebuild ones that go missing, without asking you to resend">
               <option value="off" selected>Off</option>
@@ -424,7 +439,7 @@ if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.
             </select>
             <span id="recoveryHint" class="sr-only">Adds extra parts so the recipient can rebuild missing ones without asking you to resend. Costs more messages.</span>
           </div>
-          <p class="note hidden" id="lossNote" style="margin-top:2px"><span id="lossText"></span>
+          <p class="note hidden adv" id="lossNote" style="margin-top:2px"><span id="lossText"></span>
             <button type="button" class="linkbtn" id="lossReset" aria-controls="lossNote planNote" aria-label="Reset measured loss history" title="Forget the measured loss history for this chat app and plan from the default assumption again">Reset</button></p>
           <div class="btnrow" role="group" aria-label="Quality presets">
             <button type="button" class="btn preset" data-q="45" data-d="512" aria-pressed="false" aria-label="Small preset — 512 pixels, quality 45, fewest messages" title="Small — 512 px, quality 45 · fewest messages">Small</button>
@@ -6014,6 +6029,16 @@ drop.addEventListener("drop", async e=>{
     showDropErr(`Carrier sends one image at a time — using “${srcImage._name}”, the first of the ${files.length} you dropped.`);
 });
 fileInput.addEventListener("change", e=>{ const f=e.target.files[0]; if(f) handleFile(f); else clearDropErr(); });
+// Explicit "Choose image" button inside the drop zone — the obvious click target. stopPropagation so the
+// drop zone's own click handler doesn't also fire and open the file dialog a second time.
+$("#pick").addEventListener("click", e=>{ e.stopPropagation(); fileInput.click(); });
+// Advanced-options disclosure: the quality slider, max size, Compact, Shrink and Recovery rows stay hidden
+// (class `adv`, hidden by `.controls:not(.show-adv) .adv`) until the user opens this, keeping the default
+// post-load view to just the preview, Quality mode, Chat app and the one-tap presets/Auto-fit.
+$("#advToggle").addEventListener("click", ()=>{
+  const open = $(".controls").classList.toggle("show-adv");
+  $("#advToggle").setAttribute("aria-expanded", open ? "true" : "false");
+});
 // paste an image directly (Ctrl/Cmd+V) while in Send mode
 document.addEventListener("paste", e=>{
   if(sendHidden()) return;      // only in Send mode
