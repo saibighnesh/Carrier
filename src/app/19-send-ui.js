@@ -1303,6 +1303,16 @@ drop.addEventListener("drop", async e=>{
     showDropErr(`Carrier sends one image at a time — using “${srcImage._name}”, the first of the ${files.length} you dropped.`);
 });
 fileInput.addEventListener("change", e=>{ const f=e.target.files[0]; if(f) handleFile(f); else clearDropErr(); });
+// Explicit "Choose image" button inside the drop zone — the obvious click target. stopPropagation so the
+// drop zone's own click handler doesn't also fire and open the file dialog a second time.
+$("#pick").addEventListener("click", e=>{ e.stopPropagation(); fileInput.click(); });
+// Advanced-options disclosure: the quality slider, max size, Compact, Shrink and Recovery rows stay hidden
+// (class `adv`, hidden by `.controls:not(.show-adv) .adv`) until the user opens this, keeping the default
+// post-load view to just the preview, Quality mode, Chat app and the one-tap presets/Auto-fit.
+$("#advToggle").addEventListener("click", ()=>{
+  const open = $(".controls").classList.toggle("show-adv");
+  $("#advToggle").setAttribute("aria-expanded", open ? "true" : "false");
+});
 // paste an image directly (Ctrl/Cmd+V) while in Send mode
 document.addEventListener("paste", e=>{
   if(sendHidden()) return;      // only in Send mode
