@@ -6,9 +6,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 const src = slice("/* ---------- rANS entropy coder", "/* ---------- Reed-Muller")
   + slice("/* ---------- CarrierPix-Lossless (CPXL)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__L = { cpxlEncode, cpxlDecode, cpxlParams, CPXL_MAGIC };";
+  + "\nglobalThis.__L = { cpxlEncode, cpxlDecode, cpxlParams, CPXL_MAGIC, cpxlWorthTrying, cpxlCanPalette };";
 new Function(src)();
-const { cpxlEncode, cpxlDecode, cpxlParams, CPXL_MAGIC } = globalThis.__L;
+const { cpxlEncode, cpxlDecode, cpxlParams, CPXL_MAGIC, cpxlWorthTrying, cpxlCanPalette } = globalThis.__L;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -84,6 +84,25 @@ t("rejects malicious headers before allocating (decompression-bomb guard)", () =
   const real = cpxlEncode((() => { const a = new Uint8ClampedArray(64 * 64 * 4); for (let p = 0; p < 64 * 64; p++) { a[p*4]=p&63; a[p*4+3]=255; } return a; })(), 64, 64);
   const tampered = Uint8Array.from(real); tampered[4] = 32;   // claim width 32 but residual is for 64x64
   assert.throws(() => cpxlDecode(tampered));   // rejected (length mismatch, or LZ bounds if the LZ path was chosen)
+});
+
+t("cpxlWorthTrying: palette yes, flat >256-colour screenshot yes, photographic noise no", () => {
+  const w = 128, h = 128;
+  // (1) palette image (<=256 colours) always worth trying
+  const pal = new Uint8ClampedArray(w * h * 4);
+  for (let p = 0; p < w * h; p++) { const o = p * 4, v = (p >> 5) & 3; pal[o] = v * 60; pal[o + 1] = v * 60; pal[o + 2] = v * 60; pal[o + 3] = 255; }
+  assert.ok(cpxlCanPalette(pal, w, h) && cpxlWorthTrying(pal, w, h), "palette image");
+  // (2) screenshot-like: a flat background with >256 distinct anti-aliased colours in small text regions
+  const shot = new Uint8ClampedArray(w * h * 4);
+  for (let p = 0; p < w * h; p++) { const o = p * 4; shot[o] = 240; shot[o + 1] = 242; shot[o + 2] = 246; shot[o + 3] = 255; }
+  let cnum = 0;
+  for (let y = 10; y < 40; y++) for (let x = 10; x < 118; x++) if ((x + y) % 3 === 0) { const o = (y * w + x) * 4, u = cnum++ & 0xff; shot[o] = u; shot[o + 1] = (u * 7) & 0xff; shot[o + 2] = (u * 13) & 0xff; }
+  assert.ok(!cpxlCanPalette(shot, w, h), "screenshot exceeds palette cutoff");
+  assert.ok(cpxlWorthTrying(shot, w, h), "flat screenshot still worth trying truecolor CPXL");
+  // (3) photographic noise: every pixel differs from its neighbour -> not worth trying
+  const photo = new Uint8ClampedArray(w * h * 4); let s = 12345;
+  for (let p = 0; p < w * h * 4; p++) { s = (s * 1103515245 + 12345) & 0x7fffffff; photo[p] = (p % 4 === 3) ? 255 : (s >> 7) & 0xff; }
+  assert.ok(!cpxlWorthTrying(photo, w, h), "photographic noise should fall back to WebP");
 });
 
 t("LZ stage is chosen for repetitive content and round-trips", () => {
