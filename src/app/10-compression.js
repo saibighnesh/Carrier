@@ -82,15 +82,16 @@ async function compressOnce(maxDim, quality){
   const cv = drawScaled(srcImage, maxDim);
   const blob = await encodeCanvas(cv, quality/QUALITY_SCALE);   // sets srcMime to the WebP/JPEG it produced
   const webp = Object.assign(new Uint8Array(await blob.arrayBuffer()), {_w: cv._w, _h: cv._h});
-  // Best-of-both: on a low-colour image (screenshot, UI, diagram, line art) our own lossless CPXL often
-  // beats WebP outright — and being lossless, it is also higher quality. Only attempt it when a palette
-  // fits (cpxlCanPalette is a fast colour scan that early-exits at 257), so a photo pays one cheap pass and
-  // never routes through the expensive truecolor path. When CPXL is smaller it becomes the wire payload and
-  // srcMime flips to CPXL_MIME; the receiver decodes it back to a PNG before display. getImageData can
-  // throw on a tainted canvas — fall back to WebP silently if so.
+  // Best-of-both: on a screenshot / UI / diagram / line art — low-colour OR merely flat-and-repetitive — our
+  // own lossless CPXL often beats WebP outright, and being lossless is also higher quality. cpxlWorthTrying is
+  // a cheap O(1)-ish probe: palette images always qualify, and past the 256-colour cutoff a flatness sample
+  // admits text/UI with thousands of anti-aliased colours while rejecting photographs, so a photo pays one
+  // cheap pass and never routes through the expensive truecolor encode. When CPXL comes out smaller it becomes
+  // the wire payload and srcMime flips to CPXL_MIME; the receiver decodes it back to a PNG before display.
+  // getImageData can throw on a tainted canvas — fall back to WebP silently if so.
   try {
     const rgba = cv.getContext("2d").getImageData(0, 0, cv._w, cv._h).data;
-    if(cpxlOn && cpxlCanPalette(rgba, cv._w, cv._h)){
+    if(cpxlOn && cpxlWorthTrying(rgba, cv._w, cv._h)){
       const cpxl = cpxlEncode(rgba, cv._w, cv._h);
       if(cpxl.length < webp.length){ srcMime = CPXL_MIME; return Object.assign(cpxl, {_w: cv._w, _h: cv._h}); }
     }

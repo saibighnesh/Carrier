@@ -111,6 +111,29 @@ function cpxlPalette(rgba, w, h) {
 // is never run through the expensive truecolor path.
 const cpxlCanPalette = (rgba, w, h) => cpxlPalette(rgba, w, h) !== null;
 
+// Should the pipeline bother attempting lossless CPXL on this image? A palette image (<=256 colours) always
+// should. Past that cutoff, a screenshot / UI / text / diagram still compresses well under MED+LZ even with
+// thousands of anti-aliased colours — and would otherwise always fall back to WebP. Distinguish it from a
+// photograph cheaply: sample pixels and measure the fraction identical to their LEFT neighbour. Flat fills,
+// gutters and repeated glyph rows push that fraction high; a photograph's noise keeps it near zero. Sampling
+// caps the cost at ~O(1) so a photo pays a tiny fixed scan and skips the expensive truecolor encode.
+const CPXL_FLAT_MIN = 0.20;        // min left-neighbour-equal fraction (of sampled pixels) to try truecolor CPXL
+const CPXL_FLAT_SAMPLES = 20000;   // cap on sampled pixels for the flatness probe
+function cpxlWorthTrying(rgba, w, h) {
+  if (cpxlCanPalette(rgba, w, h)) return true;
+  const n = w * h;
+  if (n <= 1) return false;
+  const stride = Math.max(1, (n / CPXL_FLAT_SAMPLES) | 0);
+  let seen = 0, flat = 0;
+  for (let p = 1; p < n; p += stride) {
+    if (p % w === 0) continue;     // leftmost column has no left neighbour
+    const o = p * 4, l = (p - 1) * 4;
+    seen++;
+    if (rgba[o] === rgba[l] && rgba[o + 1] === rgba[l + 1] && rgba[o + 2] === rgba[l + 2] && rgba[o + 3] === rgba[l + 3]) flat++;
+  }
+  return seen > 0 && flat / seen >= CPXL_FLAT_MIN;
+}
+
 function cpxlU16(arr, v) { arr.push(v & 0xff, (v >> 8) & 0xff); }
 
 // Encode RGBA bytes to a CPXL stream. Lossless. Picks palette mode when the image has <=256 distinct colours,
