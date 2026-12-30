@@ -139,6 +139,10 @@ function cpxlU16(arr, v) { arr.push(v & 0xff, (v >> 8) & 0xff); }
 // Encode RGBA bytes to a CPXL stream. Lossless. Picks palette mode when the image has <=256 distinct colours,
 // and picks the smaller of plain-rANS vs LZ-then-rANS for the residual (recorded in the mode byte's LZ bit).
 function cpxlEncode(rgba, width, height) {
+  // Mirror the decoder's dimension bound on the encode side (defense in depth): never emit a stream our own
+  // decoder would reject as a decompression bomb. Dimensions above CPXL_MAX_DIM are the caller's cue to use a
+  // different codec — compressOnce catches this throw and falls back to WebP, which has no such limit.
+  if (width < 1 || height < 1 || width > CPXL_MAX_DIM || height > CPXL_MAX_DIM || width * height > CPXL_MAX_PIXELS) throw new Error("cpxl: dimensions out of range for encode");
   const n = width * height;
   const pal = cpxlPalette(rgba, width, height);
   let residual, baseMode;

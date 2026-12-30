@@ -90,6 +90,17 @@ t("hostile decode: random / truncated / mutated streams throw or return exact si
   }
 });
 
+t("encode refuses dimensions past the cap (symmetry with decode; compressOnce falls back to WebP)", () => {
+  const over = CPXL_MAX_DIM + 1;
+  for (const [w, h] of [[over, 1], [1, over]]) {
+    const img = new Uint8ClampedArray(w * h * 4);   // allocation is fine here; the guard is about the emitted stream
+    assert.throws(() => cpxlEncode(img, w, h), /out of range/);
+  }
+  // exactly at the cap still encodes and round-trips
+  const w = CPXL_MAX_DIM, h = 1, edge = gen(w, h, 8, rng(5), false);
+  assert.ok(exact(cpxlDecode(cpxlEncode(edge, w, h)).rgba, edge), "encode/round-trip at exactly CPXL_MAX_DIM");
+});
+
 t("oversized dimensions are rejected before allocation (both just-over-cap sides)", () => {
   const over = CPXL_MAX_DIM + 1;
   for (const [w, h] of [[over, 1], [1, over], [over, over]]) {
