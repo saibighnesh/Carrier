@@ -4478,6 +4478,12 @@ const CPXL_PALETTE = 0, CPXL_TRUECOLOR = 1;
 // sends images scaled to <=1280 per side (the max-size ladder), so this ceiling is generous headroom, and
 // the pixel cap bounds the worst-case RGBA buffer regardless of the per-side values.
 const CPXL_MAX_DIM = 2048, CPXL_MAX_PIXELS = 2048 * 2048;
+// Entropy stage: the residual is coded either by rANS alone or by an LZ77 pass THEN rANS, whichever is
+// smaller (best-of within CPXL, so never worse than plain rANS). The LZ pass adds a dictionary — repeated
+// rows/patterns a screenshot or text image is full of, which order-0 rANS alone cannot exploit — closing the
+// gap to WebP-lossless on busy flat content. The LZ-used choice rides bit 1 of the mode byte (bit 0 is
+// palette/truecolor), so a pre-LZ CPL1 payload (mode 0/1, bit 1 clear) still decodes as plain rANS.
+const CPXL_LZ_FLAG = 2, CPXL_LZ_MIN = 4, CPXL_LZ_WINDOW = 32768, CPXL_LZ_PROBES = 32;
 
 // MED predictor: from left (a), up (b) and up-left (c), predict the current sample. Residuals are taken mod
 // 256 so the inverse is exact. Edge samples treat missing neighbours as 0 (same on both sides).
@@ -4506,6 +4512,51 @@ function cpxlUnfilterPlane(res, w, h) {
   return plane;
 }
 
+// LZ77 over a byte stream (hash-chain match finder, 32 KB window). Output is a token stream: a literal-run
+// command (0x00, varint count, the bytes) or a match command (0x01, varint length-CPXL_LZ_MIN, varint
+// distance). Lossless; the following rANS pass then entropy-codes these tokens.
+function cpxlLzEncode(data) {
+  const n = data.length, out = [];
+  const head = new Int32Array(65536).fill(-1), prev = new Int32Array(n).fill(-1);
+  const hash = i => (Math.imul(data[i] | (data[i + 1] << 8) | (data[i + 2] << 16) | (data[i + 3] << 24), 2654435761) >>> 16) & 0xffff;
+  const pushVarint = v => { v >>>= 0; while (v >= 0x80) { out.push((v & 0x7f) | 0x80); v >>>= 7; } out.push(v); };
+  let litStart = 0, i = 0;
+  const flush = end => { if (end > litStart) { out.push(0); pushVarint(end - litStart); while (litStart < end) out.push(data[litStart++]); } };
+  while (i + CPXL_LZ_MIN <= n) {
+    const h = hash(i);
+    let cand = head[h], bestLen = 0, bestDist = 0, probes = CPXL_LZ_PROBES;
+    while (cand >= 0 && probes-- > 0 && i - cand <= CPXL_LZ_WINDOW) {
+      const maxL = n - i; let l = 0;
+      while (l < maxL && data[cand + l] === data[i + l]) l++;
+      if (l > bestLen) { bestLen = l; bestDist = i - cand; if (l >= maxL) break; }
+      cand = prev[cand];
+    }
+    if (bestLen >= CPXL_LZ_MIN) {
+      flush(i);
+      out.push(1); pushVarint(bestLen - CPXL_LZ_MIN); pushVarint(bestDist);
+      const end = i + bestLen;
+      while (i < end) { if (i + CPXL_LZ_MIN <= n) { const hh = hash(i); prev[i] = head[hh]; head[hh] = i; } i++; }
+      litStart = i;
+    } else { prev[i] = head[h]; head[h] = i; i++; }
+  }
+  flush(n);
+  return Uint8Array.from(out);
+}
+// Inverse LZ77. Writes into a fixed outLen buffer with strict bounds (distance and length validated) so a
+// crafted token stream can never over-allocate or read out of range — part of the decode's bomb guard.
+function cpxlLzDecode(tokens, outLen) {
+  const out = new Uint8Array(outLen); let o = 0, i = 0;
+  const readVarint = () => { let v = 0, s = 0, b; do { b = tokens[i++]; v |= (b & 0x7f) << s; s += 7; } while (b & 0x80); return v >>> 0; };
+  while (i < tokens.length) {
+    const flag = tokens[i++];
+    if (flag === 0) { let run = readVarint(); if (o + run > outLen) throw new Error("cpxl: LZ literal overflow"); while (run-- > 0) out[o++] = tokens[i++]; }
+    else if (flag === 1) { const len = readVarint() + CPXL_LZ_MIN, dist = readVarint(); if (dist < 1 || dist > o || o + len > outLen) throw new Error("cpxl: bad LZ match"); for (let k = 0; k < len; k++) { out[o] = out[o - dist]; o++; } }
+    else throw new Error("cpxl: bad LZ token");
+  }
+  if (o !== outLen) throw new Error("cpxl: LZ length mismatch");
+  return out;
+}
+
 // Collect distinct RGBA colours, giving up (returns null) once there are more than 256 — the cutoff for
 // palette mode. Keys are 32-bit packed colours.
 function cpxlPalette(rgba, w, h) {
@@ -4524,20 +4575,22 @@ const cpxlCanPalette = (rgba, w, h) => cpxlPalette(rgba, w, h) !== null;
 
 function cpxlU16(arr, v) { arr.push(v & 0xff, (v >> 8) & 0xff); }
 
-// Encode RGBA bytes to a CPXL stream. Lossless. Picks palette mode when the image has <=256 distinct colours.
+// Encode RGBA bytes to a CPXL stream. Lossless. Picks palette mode when the image has <=256 distinct colours,
+// and picks the smaller of plain-rANS vs LZ-then-rANS for the residual (recorded in the mode byte's LZ bit).
 function cpxlEncode(rgba, width, height) {
   const n = width * height;
-  const head = [...CPXL_MAGIC]; cpxlU16(head, width); cpxlU16(head, height);
   const pal = cpxlPalette(rgba, width, height);
-  let residual;
+  let residual, baseMode;
+  const palBytes = [];
   if (pal) {
-    head.push(CPXL_PALETTE, pal.size - 1);   // 0..255 means 1..256 colours
-    for (const key of pal.keys()) head.push((key >>> 24) & 0xff, (key >>> 16) & 0xff, (key >>> 8) & 0xff, key & 0xff);
+    baseMode = CPXL_PALETTE;
+    palBytes.push(pal.size - 1);   // 0..255 means 1..256 colours
+    for (const key of pal.keys()) palBytes.push((key >>> 24) & 0xff, (key >>> 16) & 0xff, (key >>> 8) & 0xff, key & 0xff);
     const idx = new Uint8Array(n);
     for (let p = 0; p < n; p++) { const o = p * 4; idx[p] = pal.get((rgba[o] << 24 | rgba[o + 1] << 16 | rgba[o + 2] << 8 | rgba[o + 3]) >>> 0); }
     residual = cpxlFilterPlane(idx, width, height);
   } else {
-    head.push(CPXL_TRUECOLOR);
+    baseMode = CPXL_TRUECOLOR;
     const all = new Uint8Array(n * 4);
     for (let ch = 0; ch < 4; ch++) {   // de-interleave into four planes, filter each, concatenate
       const plane = new Uint8Array(n);
@@ -4546,7 +4599,12 @@ function cpxlEncode(rgba, width, height) {
     }
     residual = all;
   }
-  const body = ransEncode(residual);
+  const plain = ransEncode(residual);
+  const lz = ransEncode(cpxlLzEncode(residual));
+  const useLZ = lz.length < plain.length;
+  const body = useLZ ? lz : plain;
+  const head = [...CPXL_MAGIC]; cpxlU16(head, width); cpxlU16(head, height);
+  head.push(baseMode | (useLZ ? CPXL_LZ_FLAG : 0), ...palBytes);
   const out = new Uint8Array(head.length + body.length);
   out.set(head, 0); out.set(body, head.length);
   return out;
@@ -4556,30 +4614,36 @@ function cpxlEncode(rgba, width, height) {
 function cpxlDecode(stream) {
   if (stream.length < 9) throw new Error("cpxl: truncated header");
   for (let i = 0; i < 4; i++) if (stream[i] !== CPXL_MAGIC[i]) throw new Error("cpxl: bad magic");
-  const width = stream[4] | (stream[5] << 8), height = stream[6] | (stream[7] << 8), mode = stream[8];
+  const width = stream[4] | (stream[5] << 8), height = stream[6] | (stream[7] << 8), modeByte = stream[8];
+  const mode = modeByte & 1, useLZ = !!(modeByte & CPXL_LZ_FLAG);
   // bound the header BEFORE allocating anything: reject zero/oversized dimensions and unknown modes
   if (width < 1 || height < 1 || width > CPXL_MAX_DIM || height > CPXL_MAX_DIM) throw new Error("cpxl: bad dimensions");
   if (width * height > CPXL_MAX_PIXELS) throw new Error("cpxl: image too large");
-  if (mode !== CPXL_PALETTE && mode !== CPXL_TRUECOLOR) throw new Error("cpxl: unknown mode");
-  const n = width * height;
+  if ((modeByte & ~(1 | CPXL_LZ_FLAG)) !== 0) throw new Error("cpxl: unknown mode");
+  const n = width * height, expected = mode === CPXL_PALETTE ? n : n * 4;
   const rgba = new Uint8ClampedArray(n * 4);
+  // Recover the residual plane(s) from the body, bounding every allocation. Without LZ the rANS output must
+  // be EXACTLY `expected` bytes. With LZ it decodes to a token stream first, so cap that at 2*expected+64
+  // (LZ tokens can't sanely exceed the residual plus per-run overhead) to stop a rANS bomb, then cpxlLzDecode
+  // expands into a fixed `expected` buffer with its own strict bounds.
+  const readResidual = body => {
+    if (!useLZ) {
+      if (ransDecodedLength(body) !== expected) throw new Error("cpxl: residual length mismatch");
+      return ransDecode(body);
+    }
+    if (ransDecodedLength(body) > 2 * expected + 64) throw new Error("cpxl: LZ token stream too large");
+    return cpxlLzDecode(ransDecode(body), expected);
+  };
   if (mode === CPXL_PALETTE) {
     if (stream.length < 10) throw new Error("cpxl: truncated palette header");
     const count = stream[9] + 1;
     if (stream.length < 10 + count * 4) throw new Error("cpxl: truncated palette");
     const palette = new Uint8Array(count * 4);
     palette.set(stream.subarray(10, 10 + count * 4));
-    const body = stream.subarray(10 + count * 4);
-    // the residual must decode to EXACTLY one index per pixel — this bounds the rANS allocation to the
-    // validated dimensions and rejects a stream whose stored length doesn't match (negative/inflated claims)
-    if (ransDecodedLength(body) !== n) throw new Error("cpxl: residual length mismatch");
-    const residual = ransDecode(body);
-    const idx = cpxlUnfilterPlane(residual, width, height);
+    const idx = cpxlUnfilterPlane(readResidual(stream.subarray(10 + count * 4)), width, height);
     for (let p = 0; p < n; p++) { const c = idx[p] * 4, o = p * 4; rgba[o] = palette[c]; rgba[o + 1] = palette[c + 1]; rgba[o + 2] = palette[c + 2]; rgba[o + 3] = palette[c + 3]; }
   } else {
-    const body = stream.subarray(9);
-    if (ransDecodedLength(body) !== n * 4) throw new Error("cpxl: residual length mismatch");   // exactly four planes
-    const all = ransDecode(body);
+    const all = readResidual(stream.subarray(9));
     for (let ch = 0; ch < 4; ch++) {
       const plane = cpxlUnfilterPlane(all.subarray(ch * n, ch * n + n), width, height);
       for (let p = 0; p < n; p++) rgba[p * 4 + ch] = plane[p];
@@ -4588,7 +4652,7 @@ function cpxlDecode(stream) {
   return { rgba, width, height };
 }
 
-const cpxlParams = () => ({ magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS", paletteCutoff: 256 });
+const cpxlParams = () => ({ magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS+LZ", paletteCutoff: 256 });
 /* ---------- SEND ui ---------- */
 const prefersReducedMotion = ()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const scrollBehavior = ()=>prefersReducedMotion() ? "auto" : "smooth";
