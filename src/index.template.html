@@ -399,6 +399,14 @@ if(t==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.
           </div>
           <p class="note hidden" id="compactNote" style="margin-top:2px"></p>
           <div class="row">
+            <label for="qmode">Quality</label>
+            <select id="qmode" autocomplete="off" aria-describedby="qmodeHint" title="Fit to chat downsizes the image so it sends in as few messages as possible. Original keeps the full resolution and sends it losslessly where that stays small (screenshots, diagrams) or visually lossless otherwise (photos) — more messages, but the received image matches what you sent.">
+              <option value="fit" selected>Fit to chat — fewest messages</option>
+              <option value="original">Original — full size &amp; quality</option>
+            </select>
+            <span id="qmodeHint" class="sr-only">Fit to chat downsizes the image to send in as few messages as possible. Original keeps native resolution and sends it losslessly when that is small (screenshots, diagrams) or visually lossless otherwise (photos); the quality and size controls above don't apply in Original mode, and a photo may take many messages.</span>
+          </div>
+          <div class="row">
             <label for="shrink">Shrink</label>
             <select id="shrink" autocomplete="off" aria-describedby="shrinkHint" title="Uses Carrier's own lossless codec when it beats WebP (screenshots, diagrams, flat colour) — far fewer messages, identical pixels. Turn off to always send WebP, which any Carrier version can open.">
               <option value="on" selected>On — smaller for screenshots</option>

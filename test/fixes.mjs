@@ -68,7 +68,7 @@ await t("dec64 rejects char codes past the table instead of producing NaN", () =
 });
 
 await t("the compression cache key exists and covers exactly what compressOnce consumes", () => {
-  assert.match(html, /const imgKeyNow = `\$\{loadToken\}\|\$\{d\}\|\$\{q\}\|\$\{cpxlOn\}`/, "image cache keyed on source + dims + quality + shrink toggle");
+  assert.match(html, /const imgKeyNow = `\$\{loadToken\}\|\$\{d\}\|\$\{q\}\|\$\{cpxlOn\}\|\$\{qualityMode\}`/, "image cache keyed on source + dims + quality + shrink toggle + quality mode");
   assert.ok(html.includes("imgKey = null; imgCache = null;"), "must be invalidated on Start over");
   // and the pack cache must still sit downstream, keyed via the declared lists (the #221 invariant)
   assert.match(html, /const packKeyNow = packInputs\(d, q, pw\);/);
