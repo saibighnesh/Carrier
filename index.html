@@ -4724,6 +4724,61 @@ function cpxlDecode(stream) {
 }
 
 const cpxlParams = () => ({ magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS+LZ", paletteCutoff: 256 });
+/* ---------- CarrierPix Vault (CPV) — archive container for a photo store ---------- */
+// The first layer of a photo-vault feature: a self-describing binary container that stores ONE image as small
+// as possible and restores it to the exact original. It is deliberately storage-agnostic — it turns an image
+// into a blob of bytes and back, nothing more — so the same format works whether the blob later lives in
+// IndexedDB, a downloaded file, or somewhere remote. No UI, no persistence, no network here.
+//
+// Layout:
+//   "CPV1" (4)  magic
+//   flags  (1)  bit0 = a CRC-32 trailer is present (always set today)
+//   codec  (1)  which image codec the payload uses: CPV_CODEC_CPXL (lossless). A value is reserved for a
+//               future visually-lossless path (WebP) so photos can be stored smaller without a format break.
+//   payload(n)  the codec's own stream (CPXL carries its own dimensions, mode and data)
+//   CRC-32 (4)  big-endian, over every byte before it — detects a corrupted archive on restore
+//
+// Today the only codec is CPXL, so a vault archive is strictly LOSSLESS: cpvDecode returns the original pixels
+// bit-for-bit. CPXL wins hugely on screenshots/diagrams and matches PNG-class size on photographs (lossless is
+// information-bound — no codec shrinks a photo much while staying bit-exact). The reserved codec slot is where
+// the auto "exact when small, else visually-lossless" behaviour will plug in once the vault can call WebP.
+const CPV_MAGIC = [0x43, 0x50, 0x56, 0x31];   // "CPV1"
+const CPV_FLAG_CRC = 1;                        // bit0: CRC-32 trailer present
+const CPV_CODEC_CPXL = 0;                      // lossless; 1 is reserved for a future visually-lossless (WebP) payload
+const CPV_HEADER_LEN = 6;                      // magic(4) + flags(1) + codec(1)
+const CPV_CRC_LEN = 4;
+
+function cpvU32BE(arr, v) { arr.push((v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff); }
+
+// Encode raw RGBA to a CPV archive (lossless). Throws for dimensions past CPXL's own bound — the caller's cue
+// that this image needs the (future) visually-lossless codec instead; mirrors cpxlEncode's guard.
+function cpvEncode(rgba, width, height) {
+  const payload = cpxlEncode(rgba, width, height);
+  const body = [...CPV_MAGIC, CPV_FLAG_CRC, CPV_CODEC_CPXL];
+  for (let i = 0; i < payload.length; i++) body.push(payload[i]);
+  cpvU32BE(body, crc32(Uint8Array.from(body)));
+  return Uint8Array.from(body);
+}
+
+// Decode a CPV archive back to the exact image. Validates the header before allocating anything and verifies
+// the CRC before trusting the payload, so a truncated or corrupted archive fails loudly instead of returning
+// garbage. The inner cpxlDecode keeps its own decompression-bomb guard (dimension and length bounds).
+function cpvDecode(bytes) {
+  if (bytes.length < CPV_HEADER_LEN + CPV_CRC_LEN + 1) throw new Error("cpv: archive too short");
+  for (let i = 0; i < CPV_MAGIC.length; i++) if (bytes[i] !== CPV_MAGIC[i]) throw new Error("cpv: not a CPV archive");
+  const flags = bytes[4], codec = bytes[5];
+  if ((flags & ~CPV_FLAG_CRC) !== 0) throw new Error("cpv: unknown flags");
+  if ((flags & CPV_FLAG_CRC) === 0) throw new Error("cpv: missing integrity trailer");
+  const crcAt = bytes.length - CPV_CRC_LEN;
+  const want = ((bytes[crcAt] << 24) | (bytes[crcAt + 1] << 16) | (bytes[crcAt + 2] << 8) | bytes[crcAt + 3]) >>> 0;
+  if (crc32(bytes.subarray(0, crcAt)) !== want) throw new Error("cpv: integrity check failed (corrupted archive)");
+  const payload = bytes.subarray(CPV_HEADER_LEN, crcAt);
+  if (codec !== CPV_CODEC_CPXL) throw new Error("cpv: unknown codec");
+  const { rgba, width, height } = cpxlDecode(payload);
+  return { rgba, width, height, verified: true, codec, lossless: true };
+}
+
+const cpvParams = () => ({ magic: "CPV1", codecs: { CPXL: CPV_CODEC_CPXL }, integrity: "CRC-32", lossless: true });
 /* ---------- SEND ui ---------- */
 const prefersReducedMotion = ()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const scrollBehavior = ()=>prefersReducedMotion() ? "auto" : "smooth";
