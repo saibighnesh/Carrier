@@ -14,7 +14,7 @@ let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
 const exact = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 const rng = (seed) => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-const modeOf = s => s[8];   // byte 8 after magic(4)+w(2)+h(2)
+const modeOf = s => s[8] & 1;   // base mode (palette/truecolor); bit 1 is the LZ flag
 
 // a few-colour "screenshot": flat background, bars, a boxed region — the codec's target domain
 function screenshot(w, h) {
@@ -83,14 +83,26 @@ t("rejects malicious headers before allocating (decompression-bomb guard)", () =
   // valid dimensions but residual length lies (claims fewer indices than width*height)
   const real = cpxlEncode((() => { const a = new Uint8ClampedArray(64 * 64 * 4); for (let p = 0; p < 64 * 64; p++) { a[p*4]=p&63; a[p*4+3]=255; } return a; })(), 64, 64);
   const tampered = Uint8Array.from(real); tampered[4] = 32;   // claim width 32 but residual is for 64x64
-  assert.throws(() => cpxlDecode(tampered), /length mismatch/);
+  assert.throws(() => cpxlDecode(tampered));   // rejected (length mismatch, or LZ bounds if the LZ path was chosen)
+});
+
+t("LZ stage is chosen for repetitive content and round-trips", () => {
+  // a tall image of identical rows: MED residuals repeat, so LZ should beat plain rANS and get selected
+  const w = 128, h = 128, img = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const o = (y * w + x) * 4, v = (x >> 3) & 1 ? 0 : 1;   // vertical stripes, same every row (2 colours)
+    img[o] = v ? 240 : 20; img[o + 1] = v ? 240 : 30; img[o + 2] = v ? 240 : 40; img[o + 3] = 255;
+  }
+  const enc = cpxlEncode(img, w, h);
+  assert.ok(enc[8] & 2, "LZ bit should be set in the mode byte for this repetitive image");
+  assert.ok(exact(cpxlDecode(enc).rgba, img), "LZ path must round-trip bit-exact");
 });
 
 t("compresses flat/low-colour content to a small fraction of raw RGBA", () => {
   const w = 256, h = 256, img = screenshot(w, h);
   const enc = cpxlEncode(img, w, h);
   assert.ok(enc.length < w * h * 4 * 0.05, `screenshot ${enc.length}B should be < 5% of raw ${w * h * 4}B`);
-  assert.deepEqual(cpxlParams(), { magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS", paletteCutoff: 256 });
+  assert.deepEqual(cpxlParams(), { magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS+LZ", paletteCutoff: 256 });
 });
 
 console.log(`\n${pass} passed`);
