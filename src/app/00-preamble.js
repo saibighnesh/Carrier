@@ -55,7 +55,7 @@ const PW_SHOW_LABEL = "Show password", PW_HIDE_LABEL = "Hide password";
 // but loads the default next visit. Name them once so the read and the write can't disagree.
 const LS_QUALITY = "carrier_quality", LS_MAXDIM = "carrier_maxdim", LS_MSGLIMIT = "carrier_msglimit",
       LS_CODEC = "carrier_codec", LS_RECOVERY = "carrier_recovery", LS_MODE = "carrier_mode",
-      LS_THEME = "carrier_theme", LS_SHRINK = "carrier_shrink";
+      LS_THEME = "carrier_theme", LS_SHRINK = "carrier_shrink", LS_QMODE = "carrier_qmode";
 // the delay (ms) every tune control debounces its refresh by — the main slider/dropdown queue and the
 // custom-limit field must stay in step, so name it once rather than repeat the literal 180.
 const TUNE_DEBOUNCE_MS = 180;
@@ -96,6 +96,16 @@ let msgLimit = DEFAULT_MSG_LIMIT;  // chars per message for the chosen chat app 
 let recoveryLevel = "off";        // Reed-Solomon redundancy: off | light | strong (see rsParityCount)
 let textCodec = "b64";            // wire text encoding: b64 (universal) | dense (14 bits/char on the wire, opt-in)
 let cpxlOn = true;                // Shrink: try our lossless CPXL codec and keep it when it beats WebP; off = WebP only (max compatibility)
+// Quality mode. "fit" (default) is the existing behaviour: downscale to the chosen max dimension and encode
+// lossy to keep the message count low. "original" keeps the image at its native resolution (capped at
+// ORIG_MAX_DIM so our own CPXL codec can still encode it) and asks for maximum fidelity — the normal best-of
+// then yields BIT-EXACT output on flat/low-colour content (CPXL wins and is lossless) and VISUALLY-lossless
+// output on photographs (WebP at ORIG_QUALITY, where CPXL isn't worth attempting). The flatness probe that
+// already gates CPXL doubles as the "is lossless affordable here?" decision, so no extra budget logic is
+// needed. Trade-off: on a photo this can be many messages — surfaced honestly in the size readout.
+let qualityMode = "fit";
+const ORIG_QUALITY = 92;          // WebP quality (of 100) used in "original" mode — visually lossless on photos
+const ORIG_MAX_DIM = 2048;        // native-resolution cap in "original" mode — matches CPXL's own max dimension
 const MSG_LIMITS = { [DEFAULT_MSG_LIMIT]:"WhatsApp", 4096:"Telegram", 4000:"Slack", 2000:"Discord", [SMS_LIMIT]:"SMS" };
 const HEX_RADIX = 16;     // base for rendering bytes as hex (toString(HEX_RADIX))
 const DECIMAL_RADIX = 10; // base for parsing the decimal index/total/limit fields off the wire and the UI

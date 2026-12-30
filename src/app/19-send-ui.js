@@ -36,7 +36,7 @@ let thumbKey = null;
 // These two functions exist so that adding a setting means adding it to a list that is obviously for that
 // purpose, rather than remembering to edit a template literal elsewhere in the file.
 const packInputs = (maxDim, quality, password) =>
-  [loadToken, maxDim, quality, password, textCodec, cpxlOn].join("|");
+  [loadToken, maxDim, quality, password, textCodec, cpxlOn, qualityMode].join("|");
 const chunkInputs = packKeyStr =>
   [packKeyStr, msgLimit, recoveryLevel].join("|");
 // chunking is keyed separately: it depends on msgLimit, which pack() never sees
@@ -174,13 +174,22 @@ async function refresh(){
   if(refreshing){ pendingRefresh = true; return; }
   refreshing = true;
   try {
-  const q = +$("#quality").value, d = +$("#maxdim").value;
+  let q = +$("#quality").value, d = +$("#maxdim").value;
+  // "Original quality" mode overrides both controls: encode at native resolution (longest side, capped at
+  // ORIG_MAX_DIM so CPXL can still handle it) and at ORIG_QUALITY. drawScaled only ever shrinks, so passing a
+  // dimension >= the source keeps it 1:1; compressOnce's existing best-of then returns bit-exact CPXL on flat
+  // content and visually-lossless WebP on photos. Keyed below via qualityMode so toggling re-encodes.
+  if(qualityMode === "original"){
+    const native = Math.max(srcImage.naturalWidth || 0, srcImage.naturalHeight || 0);
+    d = native > 0 ? Math.min(ORIG_MAX_DIM, native) : ORIG_MAX_DIM;
+    q = ORIG_QUALITY;
+  }
   // The compression cache sits ABOVE compressOnce for the same reason the pack cache exists below it:
   // refresh() fires on password keystrokes, chat-app changes, Compact and Recovery toggles — none of
   // which move a pixel — and each was re-running the full canvas resize + WebP encode anyway. On a large
   // photo that is the single most expensive step in the pass, spent producing a byte-identical result.
   // Keyed on exactly what compressOnce consumes: the source image (loadToken) and the two encode settings.
-  const imgKeyNow = `${loadToken}|${d}|${q}|${cpxlOn}`;
+  const imgKeyNow = `${loadToken}|${d}|${q}|${cpxlOn}|${qualityMode}`;
   let img;
   if(imgKey === imgKeyNow && imgCache !== null){
     img = imgCache;
@@ -273,7 +282,11 @@ async function refresh(){
   // scope translate=no to the numbers/units only, so page-translation can still render the prose
   // ("% of original", "chars") while never rewriting the digits, KB/MB, or the × separator
   const outFmt = imageSubtypeLabel(srcMime);   // WEBP or JPEG — the encoder's chosen format
-  $("#sizeOut").innerHTML = `${noTranslate(fmtKB(img.length))} <small>${outFmt ? `${noTranslate(outFmt)} · ` : ""}${noTranslate(`${img._w}×${img._h}`)}${pctOrig}</small>`;
+  // In Original mode the pixels are kept at native resolution, so the fidelity of the decoded image is worth
+  // stating: a CPXL payload is bit-exact (lossless), anything else is WebP at ORIG_QUALITY — visually lossless
+  // but not pixel-identical. Suppressed in Fit mode, where the image was downscaled and "bit-exact" would mislead.
+  const fidelity = qualityMode === "original" ? (srcMime === CPXL_MIME ? " · bit-exact" : " · visually lossless") : "";
+  $("#sizeOut").innerHTML = `${noTranslate(fmtKB(img.length))} <small>${outFmt ? `${noTranslate(outFmt)} · ` : ""}${noTranslate(`${img._w}×${img._h}`)}${fidelity}${pctOrig}</small>`;
   // With Compact on, show what it saved against the Base64 the user would otherwise be pasting. The
   // character count alone is only meaningful next to the number it replaced — "6,352 chars" means
   // nothing on its own, "half of 12,704" is the entire point of the setting.
@@ -757,6 +770,10 @@ function setQuality(q){
   const sh = lsGet(LS_SHRINK);
   if(sh === "on" || sh === "off"){ cpxlOn = sh === "on"; $("#shrink").value = sh; }
   else if(sh) lsRemove(LS_SHRINK);
+  const qm = lsGet(LS_QMODE);
+  if(qm === "fit" || qm === "original"){ qualityMode = qm; $("#qmode").value = qm; }
+  else if(qm) lsRemove(LS_QMODE);
+  syncQMode();
   const rv = lsGet(LS_RECOVERY);
   if(rv && Object.prototype.hasOwnProperty.call(RS_LEVELS, rv)){ recoveryLevel = rv; $("#recovery").value = rv; }
   else if(rv) lsRemove(LS_RECOVERY);
@@ -782,6 +799,15 @@ function flushPersist(){
 }
 $("#quality").addEventListener("input", e=>{ const v = e.target.value; setQuality(v); queuePersist(LS_QUALITY, v); queueRefresh(); });
 $("#maxdim").addEventListener("change", e=>{ queuePersist(LS_MAXDIM, e.target.value); syncPresets(); queueRefresh(); });
+// Original mode overrides quality + max dimension, so disable those controls (and the one-tap presets and
+// Auto-fit that only move them) while it is active — leaving them live would invite the user to drag a slider
+// that does nothing. Fit mode re-enables them.
+function syncQMode(){
+  const orig = qualityMode === "original";
+  ["#quality", "#maxdim", "#autofit"].forEach(sel => { const el = $(sel); if(el) el.disabled = orig; });
+  document.querySelectorAll(".preset").forEach(b => { b.disabled = orig; });
+}
+$("#qmode").addEventListener("change", e=>{ qualityMode = e.target.value; queuePersist(LS_QMODE, e.target.value); syncQMode(); queueRefresh(); });
 // switching chat app changes the per-message char budget → re-chunk and redraw the meter/stats
 const CUSTOM_LIMIT_MIN = 20, CUSTOM_LIMIT_MAX = 200000;
 // Custom is deliberately session-only — not persisted. Restoring it on load would mean either trusting
