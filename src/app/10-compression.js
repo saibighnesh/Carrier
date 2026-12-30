@@ -90,7 +90,7 @@ async function compressOnce(maxDim, quality){
   // throw on a tainted canvas — fall back to WebP silently if so.
   try {
     const rgba = cv.getContext("2d").getImageData(0, 0, cv._w, cv._h).data;
-    if(cpxlCanPalette(rgba, cv._w, cv._h)){
+    if(cpxlOn && cpxlCanPalette(rgba, cv._w, cv._h)){
       const cpxl = cpxlEncode(rgba, cv._w, cv._h);
       if(cpxl.length < webp.length){ srcMime = CPXL_MIME; return Object.assign(cpxl, {_w: cv._w, _h: cv._h}); }
     }

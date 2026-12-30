@@ -55,7 +55,7 @@ const PW_SHOW_LABEL = "Show password", PW_HIDE_LABEL = "Hide password";
 // but loads the default next visit. Name them once so the read and the write can't disagree.
 const LS_QUALITY = "carrier_quality", LS_MAXDIM = "carrier_maxdim", LS_MSGLIMIT = "carrier_msglimit",
       LS_CODEC = "carrier_codec", LS_RECOVERY = "carrier_recovery", LS_MODE = "carrier_mode",
-      LS_THEME = "carrier_theme";
+      LS_THEME = "carrier_theme", LS_SHRINK = "carrier_shrink";
 // the delay (ms) every tune control debounces its refresh by — the main slider/dropdown queue and the
 // custom-limit field must stay in step, so name it once rather than repeat the literal 180.
 const TUNE_DEBOUNCE_MS = 180;
@@ -95,6 +95,7 @@ const SMS_LIMIT = 160;  // SMS per-message limit — MSG_LIMITS' SMS key, and th
 let msgLimit = DEFAULT_MSG_LIMIT;  // chars per message for the chosen chat app (user-selectable)
 let recoveryLevel = "off";        // Reed-Solomon redundancy: off | light | strong (see rsParityCount)
 let textCodec = "b64";            // wire text encoding: b64 (universal) | dense (14 bits/char on the wire, opt-in)
+let cpxlOn = true;                // Shrink: try our lossless CPXL codec and keep it when it beats WebP; off = WebP only (max compatibility)
 const MSG_LIMITS = { [DEFAULT_MSG_LIMIT]:"WhatsApp", 4096:"Telegram", 4000:"Slack", 2000:"Discord", [SMS_LIMIT]:"SMS" };
 const HEX_RADIX = 16;     // base for rendering bytes as hex (toString(HEX_RADIX))
 const DECIMAL_RADIX = 10; // base for parsing the decimal index/total/limit fields off the wire and the UI

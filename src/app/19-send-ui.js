@@ -36,7 +36,7 @@ let thumbKey = null;
 // These two functions exist so that adding a setting means adding it to a list that is obviously for that
 // purpose, rather than remembering to edit a template literal elsewhere in the file.
 const packInputs = (maxDim, quality, password) =>
-  [loadToken, maxDim, quality, password, textCodec].join("|");
+  [loadToken, maxDim, quality, password, textCodec, cpxlOn].join("|");
 const chunkInputs = packKeyStr =>
   [packKeyStr, msgLimit, recoveryLevel].join("|");
 // chunking is keyed separately: it depends on msgLimit, which pack() never sees
@@ -180,7 +180,7 @@ async function refresh(){
   // which move a pixel — and each was re-running the full canvas resize + WebP encode anyway. On a large
   // photo that is the single most expensive step in the pass, spent producing a byte-identical result.
   // Keyed on exactly what compressOnce consumes: the source image (loadToken) and the two encode settings.
-  const imgKeyNow = `${loadToken}|${d}|${q}`;
+  const imgKeyNow = `${loadToken}|${d}|${q}|${cpxlOn}`;
   let img;
   if(imgKey === imgKeyNow && imgCache !== null){
     img = imgCache;
@@ -754,6 +754,9 @@ function setQuality(q){
   const tc = lsGet(LS_CODEC);
   if(tc === "dense" || tc === "b64"){ textCodec = tc; $("#compact").value = tc; }
   else if(tc) lsRemove(LS_CODEC);
+  const sh = lsGet(LS_SHRINK);
+  if(sh === "on" || sh === "off"){ cpxlOn = sh === "on"; $("#shrink").value = sh; }
+  else if(sh) lsRemove(LS_SHRINK);
   const rv = lsGet(LS_RECOVERY);
   if(rv && Object.prototype.hasOwnProperty.call(RS_LEVELS, rv)){ recoveryLevel = rv; $("#recovery").value = rv; }
   else if(rv) lsRemove(LS_RECOVERY);
@@ -835,6 +838,7 @@ $("#chatLimitCustom").addEventListener("input", ()=>{
 // changing redundancy re-chunks (and resizes every part), so it goes through the same debounce
 $("#recovery").addEventListener("change", e=>{ recoveryLevel = e.target.value; queuePersist(LS_RECOVERY, e.target.value); queueRefresh(); });
 $("#compact").addEventListener("change", e=>{ textCodec = e.target.value; queuePersist(LS_CODEC, e.target.value); queueRefresh(); });
+$("#shrink").addEventListener("change", e=>{ cpxlOn = e.target.value === "on"; queuePersist(LS_SHRINK, e.target.value); queueRefresh(); });
 // drop the cached derived key the instant the password changes — don't retain the previous secret's key
 // in the heap until Start over, and don't let a future cache-keying refactor risk encrypting under a
 // stale key. getKeyMaterial re-derives on the next pack; correctness no longer rests only on its equality check.

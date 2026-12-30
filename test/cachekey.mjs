@@ -13,14 +13,14 @@ const decls = html.slice(a, html.indexOf("\n", html.indexOf("[packKeyStr, msgLim
 
 let loadToken = 1, textCodec = "b64", msgLimit = 60000, recoveryLevel = "off";
 const mk = () => new Function("state", `
-  let { loadToken, textCodec, msgLimit, recoveryLevel } = state;
+  let { loadToken, textCodec, msgLimit, recoveryLevel, cpxlOn } = state;
   ${decls}
   return { packInputs, chunkInputs };
 `);
 
 const build = state => mk()(state);
 let pass = 0; const t=(n,f)=>{f();console.log("  ok  "+n);pass++;};
-const base = { loadToken:1, textCodec:"b64", msgLimit:60000, recoveryLevel:"off" };
+const base = { loadToken:1, textCodec:"b64", msgLimit:60000, recoveryLevel:"off", cpxlOn:true };
 const keyFor = (state, d=768, q=70, pw="") => {
   const { packInputs, chunkInputs } = build(state);
   const pk = packInputs(d, q, pw);
@@ -34,6 +34,7 @@ t("every pack input changes the pack key", () => {
   assert.notEqual(keyFor(base, 768, 71).pack, ref.pack, "quality");
   assert.notEqual(keyFor(base, 768, 70, "pw").pack, ref.pack, "password");
   assert.notEqual(keyFor({...base, textCodec:"dense"}).pack, ref.pack, "textCodec — the #214 omission");
+  assert.notEqual(keyFor({...base, cpxlOn:false}).pack, ref.pack, "cpxlOn — the Shrink toggle");
 });
 
 t("every additional chunk input changes the chunk key", () => {
