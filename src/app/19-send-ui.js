@@ -774,6 +774,8 @@ function setQuality(q){
   if(qm === "fit" || qm === "original"){ qualityMode = qm; $("#qmode").value = qm; }
   else if(qm) lsRemove(LS_QMODE);
   syncQMode();
+  // Remember whether the user keeps Advanced options open, like the other tune settings.
+  if(lsGet(LS_ADV) === "1"){ $(".controls").classList.add("show-adv"); $("#advToggle").setAttribute("aria-expanded", "true"); }
   const rv = lsGet(LS_RECOVERY);
   if(rv && Object.prototype.hasOwnProperty.call(RS_LEVELS, rv)){ recoveryLevel = rv; $("#recovery").value = rv; }
   else if(rv) lsRemove(LS_RECOVERY);
@@ -1312,6 +1314,7 @@ $("#pick").addEventListener("click", e=>{ e.stopPropagation(); fileInput.click()
 $("#advToggle").addEventListener("click", ()=>{
   const open = $(".controls").classList.toggle("show-adv");
   $("#advToggle").setAttribute("aria-expanded", open ? "true" : "false");
+  queuePersist(LS_ADV, open ? "1" : "0");
 });
 // paste an image directly (Ctrl/Cmd+V) while in Send mode
 document.addEventListener("paste", e=>{
