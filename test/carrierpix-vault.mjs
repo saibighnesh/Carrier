@@ -90,7 +90,7 @@ t("cpvInfo peeks archive metadata without decoding", () => {
   const w = 80, h = 60, img = gen(w, h, 8, rng(2), false);
   const arc = cpvEncode(img, w, h);
   const info = cpvInfo(arc);
-  assert.equal(info.codec, 0); assert.equal(info.lossless, true); assert.equal(info.hasCrc, true);
+  assert.equal(info.codec, 0); assert.equal(info.codecName, "CPXL"); assert.equal(info.lossless, true); assert.equal(info.hasCrc, true);
   assert.equal(info.totalBytes, arc.length);
   assert.equal(info.payloadBytes, arc.length - 6 - 4);   // header(6) + crc(4)
   assert.throws(() => cpvInfo(new Uint8Array(4)), /too short/);
@@ -100,6 +100,7 @@ t("cpvInfo peeks archive metadata without decoding", () => {
 t("cpvParams advertises the format", () => {
   const p = cpvParams();
   assert.equal(p.magic, "CPV1"); assert.equal(p.lossless, true); assert.equal(p.integrity, "CRC-32");
+  assert.equal(p.codecs.CPXL, 0); assert.equal(p.codecs.WebP, 1, "reserved WebP codec slot is advertised");
 });
 
 console.log(`\n${pass} passed`);

@@ -18,9 +18,11 @@
 // the auto "exact when small, else visually-lossless" behaviour will plug in once the vault can call WebP.
 const CPV_MAGIC = [0x43, 0x50, 0x56, 0x31];   // "CPV1"
 const CPV_FLAG_CRC = 1;                        // bit0: CRC-32 trailer present
-const CPV_CODEC_CPXL = 0;                      // lossless; 1 is reserved for a future visually-lossless (WebP) payload
+const CPV_CODEC_CPXL = 0;                      // lossless
+const CPV_CODEC_WEBP = 1;                       // reserved: a future visually-lossless (WebP) payload, not yet emitted
 const CPV_HEADER_LEN = 6;                      // magic(4) + flags(1) + codec(1)
 const CPV_CRC_LEN = 4;
+const CPV_CODEC_NAMES = { [CPV_CODEC_CPXL]: "CPXL", [CPV_CODEC_WEBP]: "WebP" };   // readable labels for a listing / debug view
 
 function cpvU32BE(arr, v) { arr.push((v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff); }
 
@@ -65,6 +67,7 @@ function cpvInfo(bytes) {
   if ((flags & ~CPV_FLAG_CRC) !== 0) throw new Error("cpv: unknown flags");
   return {
     codec,
+    codecName: CPV_CODEC_NAMES[codec] || "unknown",
     lossless: codec === CPV_CODEC_CPXL,
     hasCrc: (flags & CPV_FLAG_CRC) !== 0,
     payloadBytes: bytes.length - CPV_HEADER_LEN - CPV_CRC_LEN,
@@ -72,4 +75,4 @@ function cpvInfo(bytes) {
   };
 }
 
-const cpvParams = () => ({ magic: "CPV1", codecs: { CPXL: CPV_CODEC_CPXL }, integrity: "CRC-32", lossless: true });
+const cpvParams = () => ({ magic: "CPV1", codecs: { CPXL: CPV_CODEC_CPXL, WebP: CPV_CODEC_WEBP }, integrity: "CRC-32", lossless: true });
