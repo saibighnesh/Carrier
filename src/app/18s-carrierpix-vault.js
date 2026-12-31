@@ -26,6 +26,18 @@ const CPV_CODEC_NAMES = { [CPV_CODEC_CPXL]: "CPXL", [CPV_CODEC_WEBP]: "WebP" }; 
 
 function cpvU32BE(arr, v) { arr.push((v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff); }
 
+// Shared header read for every CPV entry point: checks minimum length, magic and the flags byte (rejecting bits
+// we don't define), then returns the parsed flags/codec. Keeps cpvDecode, cpvInfo and cpvVerify in lockstep so a
+// future format tweak can't validate one path and miss another. It does NOT check the CRC trailer — that needs
+// the whole buffer and each caller decides whether to.
+function cpvReadHeader(bytes) {
+  if (bytes.length < CPV_HEADER_LEN + CPV_CRC_LEN + 1) throw new Error("cpv: archive too short");
+  for (let i = 0; i < CPV_MAGIC.length; i++) if (bytes[i] !== CPV_MAGIC[i]) throw new Error("cpv: not a CPV archive");
+  const flags = bytes[4], codec = bytes[5];
+  if ((flags & ~CPV_FLAG_CRC) !== 0) throw new Error("cpv: unknown flags");
+  return { flags, codec };
+}
+
 // Encode raw RGBA to a CPV archive (lossless). Throws for dimensions past CPXL's own bound — the caller's cue
 // that this image needs the (future) visually-lossless codec instead; mirrors cpxlEncode's guard.
 function cpvEncode(rgba, width, height) {
@@ -43,10 +55,7 @@ function cpvEncode(rgba, width, height) {
 // the CRC before trusting the payload, so a truncated or corrupted archive fails loudly instead of returning
 // garbage. The inner cpxlDecode keeps its own decompression-bomb guard (dimension and length bounds).
 function cpvDecode(bytes) {
-  if (bytes.length < CPV_HEADER_LEN + CPV_CRC_LEN + 1) throw new Error("cpv: archive too short");
-  for (let i = 0; i < CPV_MAGIC.length; i++) if (bytes[i] !== CPV_MAGIC[i]) throw new Error("cpv: not a CPV archive");
-  const flags = bytes[4], codec = bytes[5];
-  if ((flags & ~CPV_FLAG_CRC) !== 0) throw new Error("cpv: unknown flags");
+  const { flags, codec } = cpvReadHeader(bytes);
   if ((flags & CPV_FLAG_CRC) === 0) throw new Error("cpv: missing integrity trailer");
   const crcAt = bytes.length - CPV_CRC_LEN;
   const want = ((bytes[crcAt] << 24) | (bytes[crcAt + 1] << 16) | (bytes[crcAt + 2] << 8) | bytes[crcAt + 3]) >>> 0;
@@ -61,10 +70,7 @@ function cpvDecode(bytes) {
 // without decoding the image or walking the CRC. Validates only the fixed header, so it is O(1) regardless of
 // archive size — a gallery can show size and type for hundreds of entries without paying a decode each.
 function cpvInfo(bytes) {
-  if (bytes.length < CPV_HEADER_LEN + CPV_CRC_LEN + 1) throw new Error("cpv: archive too short");
-  for (let i = 0; i < CPV_MAGIC.length; i++) if (bytes[i] !== CPV_MAGIC[i]) throw new Error("cpv: not a CPV archive");
-  const flags = bytes[4], codec = bytes[5];
-  if ((flags & ~CPV_FLAG_CRC) !== 0) throw new Error("cpv: unknown flags");
+  const { flags, codec } = cpvReadHeader(bytes);
   return {
     codec,
     codecName: CPV_CODEC_NAMES[codec] || "unknown",
