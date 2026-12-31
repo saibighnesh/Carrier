@@ -81,4 +81,17 @@ function cpvInfo(bytes) {
   };
 }
 
+// Cheap integrity check for a vault scan: is this a well-formed CPV archive whose CRC still matches? Validates
+// header + CRC only — no cpxlDecode, no image allocation — and returns a plain boolean, never throwing, so a
+// gallery can sweep hundreds of stored archives for corruption without paying a decode (or a try/catch) each.
+// A true result means the bytes are intact and self-consistent; call cpvDecode to actually read the pixels.
+function cpvVerify(bytes) {
+  let flags;
+  try { ({ flags } = cpvReadHeader(bytes)); } catch { return false; }
+  if ((flags & CPV_FLAG_CRC) === 0) return false;
+  const crcAt = bytes.length - CPV_CRC_LEN;
+  const want = ((bytes[crcAt] << 24) | (bytes[crcAt + 1] << 16) | (bytes[crcAt + 2] << 8) | bytes[crcAt + 3]) >>> 0;
+  return crc32(bytes.subarray(0, crcAt)) === want;
+}
+
 const cpvParams = () => ({ magic: "CPV1", codecs: { CPXL: CPV_CODEC_CPXL, WebP: CPV_CODEC_WEBP }, integrity: "CRC-32", lossless: true });
