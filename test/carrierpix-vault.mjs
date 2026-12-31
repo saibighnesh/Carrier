@@ -10,9 +10,9 @@ const src =
   + slice("/* ---------- rANS entropy coder", "/* ---------- Reed-Muller")
   + slice("/* ---------- CarrierPix-Lossless (CPXL)", "/* ---------- CarrierPix Vault (CPV)")
   + slice("/* ---------- CarrierPix Vault (CPV)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__V = { cpvEncode, cpvDecode, cpvInfo, cpvParams, CPV_MAGIC };";
+  + "\nglobalThis.__V = { cpvEncode, cpvDecode, cpvInfo, cpvVerify, cpvParams, CPV_MAGIC };";
 new Function(src)();
-const { cpvEncode, cpvDecode, cpvInfo, cpvParams, CPV_MAGIC } = globalThis.__V;
+const { cpvEncode, cpvDecode, cpvInfo, cpvVerify, cpvParams, CPV_MAGIC } = globalThis.__V;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -95,6 +95,27 @@ t("cpvInfo peeks archive metadata without decoding", () => {
   assert.equal(info.payloadBytes, arc.length - 6 - 4);   // header(6) + crc(4)
   assert.throws(() => cpvInfo(new Uint8Array(4)), /too short/);
   const bad = Uint8Array.from(arc); bad[0] = 0; assert.throws(() => cpvInfo(bad), /not a CPV/);
+});
+
+t("cpvVerify is a cheap boolean integrity check that never throws", () => {
+  const w = 50, h = 40, img = gen(w, h, 10, rng(9), true);
+  const arc = cpvEncode(img, w, h);
+  assert.equal(cpvVerify(arc), true, "intact archive verifies");
+  // any single-byte mutation (payload or CRC trailer) must fail verification, not throw
+  for (const i of [6, (arc.length >> 1), arc.length - 1]) {
+    const bad = Uint8Array.from(arc); bad[i] ^= 0xff;
+    assert.equal(cpvVerify(bad), false, "corruption at " + i + " fails verify");
+  }
+  // malformed / hostile inputs return false, never throw
+  assert.equal(cpvVerify(new Uint8Array(4)), false, "too short -> false");
+  const badMagic = Uint8Array.from(arc); badMagic[0] = 0; assert.equal(cpvVerify(badMagic), false, "bad magic -> false");
+  const badFlags = Uint8Array.from(arc); badFlags[4] = 0x80; assert.equal(cpvVerify(badFlags), false, "unknown flags -> false");
+  const noCrcFlag = Uint8Array.from(arc); noCrcFlag[4] = 0; assert.equal(cpvVerify(noCrcFlag), false, "no CRC flag -> false");
+  const rnd = rng(0xFEEDBEEF);
+  for (let i = 0; i < 300; i++) {
+    const len = (rnd() * 48) | 0, b = new Uint8Array(len); for (let k = 0; k < len; k++) b[k] = (rnd() * 256) | 0;
+    assert.equal(typeof cpvVerify(b), "boolean", "hostile input returns a boolean");
+  }
 });
 
 t("cpvParams advertises the format", () => {
