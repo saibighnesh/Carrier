@@ -78,6 +78,14 @@ t("hostile random input never crashes the decoder (throws or returns valid dims)
   }
 });
 
+t("cpvEncode rejects an rgba buffer that doesn't match the dimensions", () => {
+  assert.throws(() => cpvEncode(new Uint8ClampedArray(10), 8, 8), /does not match/);
+  assert.throws(() => cpvEncode(null, 2, 2), /does not match/);
+  // a correctly sized buffer still encodes
+  const w = 8, h = 8, img = gen(w, h, 4, rng(4), false);
+  assert.ok(cpvEncode(img, w, h).length > 0);
+});
+
 t("cpvInfo peeks archive metadata without decoding", () => {
   const w = 80, h = 60, img = gen(w, h, 8, rng(2), false);
   const arc = cpvEncode(img, w, h);
