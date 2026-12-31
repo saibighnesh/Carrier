@@ -55,7 +55,8 @@ const PW_SHOW_LABEL = "Show password", PW_HIDE_LABEL = "Hide password";
 // but loads the default next visit. Name them once so the read and the write can't disagree.
 const LS_QUALITY = "carrier_quality", LS_MAXDIM = "carrier_maxdim", LS_MSGLIMIT = "carrier_msglimit",
       LS_CODEC = "carrier_codec", LS_RECOVERY = "carrier_recovery", LS_MODE = "carrier_mode",
-      LS_THEME = "carrier_theme", LS_SHRINK = "carrier_shrink", LS_QMODE = "carrier_qmode";
+      LS_THEME = "carrier_theme", LS_SHRINK = "carrier_shrink", LS_QMODE = "carrier_qmode",
+      LS_ADV = "carrier_adv";
 // the delay (ms) every tune control debounces its refresh by — the main slider/dropdown queue and the
 // custom-limit field must stay in step, so name it once rather than repeat the literal 180.
 const TUNE_DEBOUNCE_MS = 180;
