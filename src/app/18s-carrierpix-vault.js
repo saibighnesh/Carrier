@@ -27,6 +27,9 @@ function cpvU32BE(arr, v) { arr.push((v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>
 // Encode raw RGBA to a CPV archive (lossless). Throws for dimensions past CPXL's own bound — the caller's cue
 // that this image needs the (future) visually-lossless codec instead; mirrors cpxlEncode's guard.
 function cpvEncode(rgba, width, height) {
+  // Fail with a clear message on a buffer that doesn't match the stated dimensions, rather than silently
+  // encoding a malformed archive (CPXL would read past the array or pack the wrong pixels otherwise).
+  if (!rgba || rgba.length !== width * height * 4) throw new Error("cpv: rgba length does not match width*height*4");
   const payload = cpxlEncode(rgba, width, height);
   const body = [...CPV_MAGIC, CPV_FLAG_CRC, CPV_CODEC_CPXL];
   for (let i = 0; i < payload.length; i++) body.push(payload[i]);
@@ -50,6 +53,23 @@ function cpvDecode(bytes) {
   if (codec !== CPV_CODEC_CPXL) throw new Error("cpv: unknown codec");
   const { rgba, width, height } = cpxlDecode(payload);
   return { rgba, width, height, verified: true, codec, lossless: true };
+}
+
+// Cheap header peek for a vault listing: read an archive's metadata (codec, lossless flag, payload/total size)
+// without decoding the image or walking the CRC. Validates only the fixed header, so it is O(1) regardless of
+// archive size — a gallery can show size and type for hundreds of entries without paying a decode each.
+function cpvInfo(bytes) {
+  if (bytes.length < CPV_HEADER_LEN + CPV_CRC_LEN + 1) throw new Error("cpv: archive too short");
+  for (let i = 0; i < CPV_MAGIC.length; i++) if (bytes[i] !== CPV_MAGIC[i]) throw new Error("cpv: not a CPV archive");
+  const flags = bytes[4], codec = bytes[5];
+  if ((flags & ~CPV_FLAG_CRC) !== 0) throw new Error("cpv: unknown flags");
+  return {
+    codec,
+    lossless: codec === CPV_CODEC_CPXL,
+    hasCrc: (flags & CPV_FLAG_CRC) !== 0,
+    payloadBytes: bytes.length - CPV_HEADER_LEN - CPV_CRC_LEN,
+    totalBytes: bytes.length,
+  };
 }
 
 const cpvParams = () => ({ magic: "CPV1", codecs: { CPXL: CPV_CODEC_CPXL }, integrity: "CRC-32", lossless: true });

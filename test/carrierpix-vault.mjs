@@ -10,9 +10,9 @@ const src =
   + slice("/* ---------- rANS entropy coder", "/* ---------- Reed-Muller")
   + slice("/* ---------- CarrierPix-Lossless (CPXL)", "/* ---------- CarrierPix Vault (CPV)")
   + slice("/* ---------- CarrierPix Vault (CPV)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__V = { cpvEncode, cpvDecode, cpvParams, CPV_MAGIC };";
+  + "\nglobalThis.__V = { cpvEncode, cpvDecode, cpvInfo, cpvParams, CPV_MAGIC };";
 new Function(src)();
-const { cpvEncode, cpvDecode, cpvParams, CPV_MAGIC } = globalThis.__V;
+const { cpvEncode, cpvDecode, cpvInfo, cpvParams, CPV_MAGIC } = globalThis.__V;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -76,6 +76,25 @@ t("hostile random input never crashes the decoder (throws or returns valid dims)
     const len = (rnd() * 48) | 0, b = new Uint8Array(len); for (let k = 0; k < len; k++) b[k] = (rnd() * 256) | 0;
     try { const r = cpvDecode(b); assert.equal(r.rgba.length, r.width * r.height * 4); } catch { /* expected */ }
   }
+});
+
+t("cpvEncode rejects an rgba buffer that doesn't match the dimensions", () => {
+  assert.throws(() => cpvEncode(new Uint8ClampedArray(10), 8, 8), /does not match/);
+  assert.throws(() => cpvEncode(null, 2, 2), /does not match/);
+  // a correctly sized buffer still encodes
+  const w = 8, h = 8, img = gen(w, h, 4, rng(4), false);
+  assert.ok(cpvEncode(img, w, h).length > 0);
+});
+
+t("cpvInfo peeks archive metadata without decoding", () => {
+  const w = 80, h = 60, img = gen(w, h, 8, rng(2), false);
+  const arc = cpvEncode(img, w, h);
+  const info = cpvInfo(arc);
+  assert.equal(info.codec, 0); assert.equal(info.lossless, true); assert.equal(info.hasCrc, true);
+  assert.equal(info.totalBytes, arc.length);
+  assert.equal(info.payloadBytes, arc.length - 6 - 4);   // header(6) + crc(4)
+  assert.throws(() => cpvInfo(new Uint8Array(4)), /too short/);
+  const bad = Uint8Array.from(arc); bad[0] = 0; assert.throws(() => cpvInfo(bad), /not a CPV/);
 });
 
 t("cpvParams advertises the format", () => {
