@@ -6,9 +6,9 @@ const html = readFileSync(fileURLToPath(new URL("../index.html", import.meta.url
 const slice = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b); if (i < 0 || j < 0) throw new Error("marker " + (i < 0 ? a : b)); return html.slice(i, j); };
 const src = slice("/* ---------- rANS entropy coder", "/* ---------- Reed-Muller")
   + slice("/* ---------- CarrierPix-Lossless (CPXL)", "/* ---------- SEND ui ---------- */")
-  + "\nglobalThis.__L = { cpxlEncode, cpxlDecode, cpxlParams, CPXL_MAGIC, cpxlWorthTrying, cpxlCanPalette };";
+  + "\nglobalThis.__L = { cpxlEncode, cpxlDecode, cpxlDims, cpxlParams, CPXL_MAGIC, cpxlWorthTrying, cpxlCanPalette };";
 new Function(src)();
-const { cpxlEncode, cpxlDecode, cpxlParams, CPXL_MAGIC, cpxlWorthTrying, cpxlCanPalette } = globalThis.__L;
+const { cpxlEncode, cpxlDecode, cpxlDims, cpxlParams, CPXL_MAGIC, cpxlWorthTrying, cpxlCanPalette } = globalThis.__L;
 
 let pass = 0;
 const t = (n, f) => { f(); console.log("  ok  " + n); pass++; };
@@ -122,6 +122,25 @@ t("compresses flat/low-colour content to a small fraction of raw RGBA", () => {
   const enc = cpxlEncode(img, w, h);
   assert.ok(enc.length < w * h * 4 * 0.05, `screenshot ${enc.length}B should be < 5% of raw ${w * h * 4}B`);
   assert.deepEqual(cpxlParams(), { magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS+LZ", paletteCutoff: 256 });
+});
+
+t("cpxlDims peeks geometry without decoding and matches the decoder", () => {
+  for (const [w, h] of [[64, 48], [1, 1], [256, 200]]) {
+    const img = new Uint8ClampedArray(w * h * 4);
+    for (let p = 0; p < w * h; p++) { const o = p * 4, v = (p % 5) === 0 ? 200 : 40; img[o] = v; img[o + 1] = v; img[o + 2] = v; img[o + 3] = 255; }
+    const enc = cpxlEncode(img, w, h);
+    const d = cpxlDims(enc);
+    assert.equal(d.width, w); assert.equal(d.height, h);
+    assert.equal(d.mode, enc[8] & 1); assert.equal(d.useLZ, !!(enc[8] & 2));
+    const dec = cpxlDecode(enc);
+    assert.equal(d.width, dec.width); assert.equal(d.height, dec.height);
+  }
+  // header bomb guard: same rejections as the decoder, but without touching the body
+  assert.throws(() => cpxlDims(new Uint8Array(4)), /truncated header/);
+  const enc = cpxlEncode(new Uint8ClampedArray(4), 1, 1);
+  const badMagic = Uint8Array.from(enc); badMagic[0] ^= 0xff; assert.throws(() => cpxlDims(badMagic), /bad magic/);
+  const badMode = Uint8Array.from(enc); badMode[8] = 0x80; assert.throws(() => cpxlDims(badMode), /unknown mode/);
+  const badDim = Uint8Array.from(enc); badDim[4] = 0; badDim[5] = 0; assert.throws(() => cpxlDims(badDim), /bad dimensions/);
 });
 
 console.log(`\n${pass} passed`);

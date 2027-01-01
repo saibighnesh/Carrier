@@ -175,16 +175,24 @@ function cpxlEncode(rgba, width, height) {
   return out;
 }
 
-// Decode a CPXL stream back to exact RGBA bytes. Returns { rgba, width, height }.
-function cpxlDecode(stream) {
+// Cheap O(1) header peek: validate a CPXL stream's fixed header (magic, dimensions, mode) and return its
+// geometry without decoding the body. Applies exactly the decoder's bomb-guard bounds, so it rejects a
+// truncated, mismatched or oversized header up front. A container probe or a gallery that only needs the size
+// can call this and skip the full rANS/LZ decode and the image allocation.
+function cpxlDims(stream) {
   if (stream.length < 9) throw new Error("cpxl: truncated header");
   for (let i = 0; i < 4; i++) if (stream[i] !== CPXL_MAGIC[i]) throw new Error("cpxl: bad magic");
   const width = stream[4] | (stream[5] << 8), height = stream[6] | (stream[7] << 8), modeByte = stream[8];
-  const mode = modeByte & 1, useLZ = !!(modeByte & CPXL_LZ_FLAG);
-  // bound the header BEFORE allocating anything: reject zero/oversized dimensions and unknown modes
+  // bound the header BEFORE any caller allocates: reject zero/oversized dimensions and unknown modes
   if (width < 1 || height < 1 || width > CPXL_MAX_DIM || height > CPXL_MAX_DIM) throw new Error("cpxl: bad dimensions");
   if (width * height > CPXL_MAX_PIXELS) throw new Error("cpxl: image too large");
   if ((modeByte & ~(1 | CPXL_LZ_FLAG)) !== 0) throw new Error("cpxl: unknown mode");
+  return { width, height, mode: modeByte & 1, useLZ: !!(modeByte & CPXL_LZ_FLAG) };
+}
+
+// Decode a CPXL stream back to exact RGBA bytes. Returns { rgba, width, height }.
+function cpxlDecode(stream) {
+  const { width, height, mode, useLZ } = cpxlDims(stream);
   const n = width * height, expected = mode === CPXL_PALETTE ? n : n * 4;
   const rgba = new Uint8ClampedArray(n * 4);
   // Recover the residual plane(s) from the body, bounding every allocation. Without LZ the rANS output must
