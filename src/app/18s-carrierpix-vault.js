@@ -66,16 +66,28 @@ function cpvDecode(bytes) {
   return { rgba, width, height, verified: true, codec, lossless: true };
 }
 
-// Cheap header peek for a vault listing: read an archive's metadata (codec, lossless flag, payload/total size)
-// without decoding the image or walking the CRC. Validates only the fixed header, so it is O(1) regardless of
-// archive size — a gallery can show size and type for hundreds of entries without paying a decode each.
+// Cheap header peek for a vault listing: read an archive's metadata (codec, lossless flag, payload/total size,
+// and the image dimensions) without decoding the image or walking the CRC. Validates only the fixed headers, so
+// it is O(1) regardless of archive size — a gallery can show size, type and WxH for hundreds of entries without
+// paying a decode each. Dimensions come from a cheap peek into the codec's payload header (cpxlDims for CPXL);
+// they are null for a codec with no such peek, or if that inner header is malformed.
 function cpvInfo(bytes) {
   const { flags, codec } = cpvReadHeader(bytes);
+  let width = null, height = null, pixels = null;
+  if (codec === CPV_CODEC_CPXL) {
+    try {
+      const d = cpxlDims(bytes.subarray(CPV_HEADER_LEN, bytes.length - CPV_CRC_LEN));
+      width = d.width; height = d.height; pixels = d.width * d.height;
+    } catch { /* leave dimensions null on a malformed payload header; container metadata is still valid */ }
+  }
   return {
     codec,
     codecName: CPV_CODEC_NAMES[codec] || "unknown",
     lossless: codec === CPV_CODEC_CPXL,
     hasCrc: (flags & CPV_FLAG_CRC) !== 0,
+    width,
+    height,
+    pixels,
     payloadBytes: bytes.length - CPV_HEADER_LEN - CPV_CRC_LEN,
     totalBytes: bytes.length,
   };
