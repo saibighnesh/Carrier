@@ -93,8 +93,13 @@ t("cpvInfo peeks archive metadata without decoding", () => {
   assert.equal(info.codec, 0); assert.equal(info.codecName, "CPXL"); assert.equal(info.lossless, true); assert.equal(info.hasCrc, true);
   assert.equal(info.totalBytes, arc.length);
   assert.equal(info.payloadBytes, arc.length - 6 - 4);   // header(6) + crc(4)
+  assert.equal(info.width, w); assert.equal(info.height, h); assert.equal(info.pixels, w * h);   // dims peeked, no decode
   assert.throws(() => cpvInfo(new Uint8Array(4)), /too short/);
   const bad = Uint8Array.from(arc); bad[0] = 0; assert.throws(() => cpvInfo(bad), /not a CPV/);
+  // a container-valid archive with a corrupt CPXL payload header still returns metadata, with dims left null
+  const badInner = Uint8Array.from(arc); badInner[6] ^= 0xff;   // break the CPXL magic inside the payload
+  const bi = cpvInfo(badInner);
+  assert.equal(bi.codec, 0); assert.equal(bi.width, null); assert.equal(bi.height, null); assert.equal(bi.pixels, null);
 });
 
 t("cpvVerify is a cheap boolean integrity check that never throws", () => {
