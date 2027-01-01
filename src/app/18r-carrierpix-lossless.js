@@ -225,4 +225,4 @@ function cpxlDecode(stream) {
   return { rgba, width, height };
 }
 
-const cpxlParams = () => ({ magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS+LZ", paletteCutoff: 256 });
+const cpxlParams = () => ({ magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS+LZ", paletteCutoff: 256, maxDim: CPXL_MAX_DIM, maxPixels: CPXL_MAX_PIXELS });

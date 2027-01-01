@@ -121,7 +121,7 @@ t("compresses flat/low-colour content to a small fraction of raw RGBA", () => {
   const w = 256, h = 256, img = screenshot(w, h);
   const enc = cpxlEncode(img, w, h);
   assert.ok(enc.length < w * h * 4 * 0.05, `screenshot ${enc.length}B should be < 5% of raw ${w * h * 4}B`);
-  assert.deepEqual(cpxlParams(), { magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS+LZ", paletteCutoff: 256 });
+  assert.deepEqual(cpxlParams(), { magic: "CPL1", lossless: true, predictor: "MED", entropy: "rANS+LZ", paletteCutoff: 256, maxDim: 2048, maxPixels: 2048 * 2048 });
 });
 
 t("cpxlDims peeks geometry without decoding and matches the decoder", () => {
